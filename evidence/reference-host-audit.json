@@ -1,0 +1,229 @@
+{
+  "status": "HOST_NUMERICAL_PARITY_PASS",
+  "reference_engine_sha256": "07555eceb1c6388ab892700bbde38c32937ce181cbf412093474402f10bca2af",
+  "numpy": "2.3.5",
+  "scipy": "1.17.0",
+  "input_type": "Seven locally synthesized Pocket TTS phrases placed in the five-region reference timeline (previous research demonstration), not the user reference dialogue pasted into output.",
+  "profiles": [
+    {
+      "profile": "cold_intimate",
+      "frames": 478485,
+      "input_sha256": "68257f7ad32013c14dc1b2a24c7d39af170fa73855e5e60be4386c1ec2f86ffb",
+      "rms_error_dbfs": -119.4040378655336,
+      "pearson_correlation": 0.9999999998867929,
+      "python": {
+        "bass_pct": 18.832563400268555,
+        "rms_dbfs": -22.95311633715751,
+        "side_mid_db": -12.416800498962402
+      },
+      "kotlin": {
+        "bass_pct": 18.832475662231445,
+        "rms_dbfs": -22.953116094147276,
+        "side_mid_db": -12.416800498962402
+      },
+      "peak_abs_error": 9.300187230110168e-06
+    },
+    {
+      "profile": "sub_impact",
+      "frames": 260190,
+      "input_sha256": "864cd507dac3df6c1a96d51648bfd5c67376bdfe15a3bd571aa0b0c8e45d173d",
+      "rms_error_dbfs": -110.92510729946035,
+      "pearson_correlation": 0.9999999998316407,
+      "python": {
+        "bass_pct": 82.7078628540039,
+        "rms_dbfs": -16.197756785553338,
+        "side_mid_db": -12.355342864990234
+      },
+      "kotlin": {
+        "bass_pct": 82.70789337158203,
+        "rms_dbfs": -16.197756484159697,
+        "side_mid_db": -12.355342864990234
+      },
+      "peak_abs_error": 2.174079418182373e-05
+    },
+    {
+      "profile": "dark_authority",
+      "frames": 357210,
+      "input_sha256": "d1ea60e19c3ebf5aa1ed8ce4cd74f6d15de70f7f5c42d328b42d80dec35e6f01",
+      "rms_error_dbfs": -116.09193147818686,
+      "pearson_correlation": 0.9999999998454903,
+      "python": {
+        "bass_pct": 15.920268058776855,
+        "rms_dbfs": -20.991894407222247,
+        "side_mid_db": -10.10484504699707
+      },
+      "kotlin": {
+        "bass_pct": 15.920360565185547,
+        "rms_dbfs": -20.991895020399735,
+        "side_mid_db": -10.10484504699707
+      },
+      "peak_abs_error": 1.0330229997634888e-05
+    },
+    {
+      "profile": "wide_cinematic",
+      "frames": 482894,
+      "input_sha256": "bab3aa6852a31df5304348afbc2af53791b7b8bf7005400eaa53afe98f7a2c42",
+      "rms_error_dbfs": -111.16887206461956,
+      "pearson_correlation": 0.9999999997189157,
+      "python": {
+        "bass_pct": 32.93806838989258,
+        "rms_dbfs": -18.66757266274739,
+        "side_mid_db": -7.1063337326049805
+      },
+      "kotlin": {
+        "bass_pct": 32.938228607177734,
+        "rms_dbfs": -18.66757300675156,
+        "side_mid_db": -7.106333255767822
+      },
+      "peak_abs_error": 2.5719404220581055e-05
+    },
+    {
+      "profile": "dark_outro",
+      "frames": 673381,
+      "input_sha256": "467618990bafe6ad1f62a51b5741eb59b844eabfb5b5c1bfe194c71a952bee93",
+      "rms_error_dbfs": -104.58457176086709,
+      "pearson_correlation": 0.9999999987414678,
+      "python": {
+        "bass_pct": 50.8992919921875,
+        "rms_dbfs": -18.59351665016434,
+        "side_mid_db": -4.695979595184326
+      },
+      "kotlin": {
+        "bass_pct": 50.899288177490234,
+        "rms_dbfs": -18.59351694363569,
+        "side_mid_db": -4.69597864151001
+      },
+      "peak_abs_error": 4.582852125167847e-05
+    }
+  ],
+  "resampler_max_abs_error": 1.7881393432617188e-07,
+  "device_execution": "NOT_TESTED",
+  "perceptual_similarity": "NOT_TESTED",
+  "pocket_model_archive_sha256": "f4da7c7bd465f7b91e89191487fe90504396a51d6f0bcf94d0787633e2657293",
+  "reference_voice_samples": [
+    {
+      "name": "A_intimate.wav",
+      "sha256": "566b2a6e644373f3c73ea61a74eb2c98186e4c4c154b4fd6648274c09a44fb9f"
+    },
+    {
+      "name": "B_authority.wav",
+      "sha256": "6ae15fea35a56136fd2dd91b761181d4a6dda5d9a33533b7a790550024b1040a"
+    },
+    {
+      "name": "C_wide.wav",
+      "sha256": "07353551b68e3ec37d033ebc03352d4d042f7b31c367f576fd1f709fa00cc41f"
+    }
+  ],
+  "mp3_exports": [
+    {
+      "file": "cold_intimate-320.mp3",
+      "bytes": 435722,
+      "sha256": "bdfa683cd5a7fb509231f447d623e1e9fb26f74475e780fe55a82595b9cb39c2",
+      "duration": 10.89305,
+      "bit_rate": 320000,
+      "full_decode": "PASS"
+    },
+    {
+      "file": "dark_authority-320.mp3",
+      "bytes": 326008,
+      "sha256": "cd755e2d5c78cb2658e921c3d639ab7a20b0e0500c3223f488ee664161efb95c",
+      "duration": 8.1502,
+      "bit_rate": 320000,
+      "full_decode": "PASS"
+    },
+    {
+      "file": "dark_outro-320.mp3",
+      "bytes": 612310,
+      "sha256": "eee14b664155734c386dd10388e6432ec75ca4e3d170e917c6175a2302c70940",
+      "duration": 15.30775,
+      "bit_rate": 320000,
+      "full_decode": "PASS"
+    },
+    {
+      "file": "preview-128.mp3",
+      "bytes": 168437,
+      "sha256": "fc41c6ed0b099eb49d91d5bf46d076b507eb1672d4e9170b713e32d16a7fa465",
+      "duration": 10.527313,
+      "bit_rate": 127999,
+      "full_decode": "PASS"
+    },
+    {
+      "file": "preview-192.mp3",
+      "bytes": 252656,
+      "sha256": "81fb6948e8b056ba61eb12ed5a02b54994eac8fdd9534dfeac68325cb83a2060",
+      "duration": 10.527333,
+      "bit_rate": 192000,
+      "full_decode": "PASS"
+    },
+    {
+      "file": "preview-256.mp3",
+      "bytes": 336875,
+      "sha256": "1a0d611f9188b447d01e9ff5974c33e9dcec25d162e5b75f7a8a7e21e064534f",
+      "duration": 10.527344,
+      "bit_rate": 255999,
+      "full_decode": "PASS"
+    },
+    {
+      "file": "preview-320.mp3",
+      "bytes": 421093,
+      "sha256": "5d4b6be0ffe6fe1afe34f84eb572d6bbdb1f8f34c72d340fccfc97e33a3cc24e",
+      "duration": 10.527325,
+      "bit_rate": 320000,
+      "full_decode": "PASS"
+    },
+    {
+      "file": "sub_impact-320.mp3",
+      "bytes": 237191,
+      "sha256": "8e5e3bbbaf825bd6433b4041d50ba28efc218045c905a631c8764a52ac828c00",
+      "duration": 5.929775,
+      "bit_rate": 320000,
+      "full_decode": "PASS"
+    },
+    {
+      "file": "wide_cinematic-320.mp3",
+      "bytes": 439902,
+      "sha256": "400761ac3e8ce895473f87b8922570098acff11168728ae4d0ba6c53ce418ca4",
+      "duration": 10.99755,
+      "bit_rate": 320000,
+      "full_decode": "PASS"
+    }
+  ],
+  "reference_core_tests": [
+    "REFERENCE cold_intimate frames=478485 finite=true",
+    "REFERENCE sub_impact frames=260190 finite=true",
+    "REFERENCE dark_authority frames=357210 finite=true",
+    "REFERENCE wide_cinematic frames=482894 finite=true",
+    "REFERENCE dark_outro frames=673381 finite=true",
+    "ScriptPlan(language=POCKET, segments=[Segment(text=The room was silent., role=Narrator, sid=0, presetId=cold_intimate, reason=mister, layerSid=null), Segment(text=An explosion changed everything., role=Narrator, sid=1, presetId=sub_impact, reason=impact, layerSid=2), Segment(text=We understood., role=Narrator, sid=1, presetId=sub_impact, reason=cinematic arc, layerSid=2), Segment(text=The last light faded., role=Narrator, sid=2, presetId=wide_cinematic, reason=cinematic arc, layerSid=1)])",
+    "REGIONS PASS [209343, 120768, 132300]",
+    "PASS original mixer port, 5 profiles, reference voices, resampling, grouping and music off"
+  ],
+  "v11_regression_tests": [
+    "PASS clean",
+    "PASS cold_intimate",
+    "PASS sub_impact",
+    "PASS dark_authority",
+    "PASS wide_cinematic",
+    "PASS warm_story",
+    "PASS broadcast",
+    "PASS soft_intimate",
+    "PASS telephone",
+    "PASS retro_radio",
+    "PASS robot",
+    "PASS horror",
+    "PASS epic",
+    "PASS bright",
+    "PASS dream",
+    "PASS dialogue",
+    "PASS cinematic_director",
+    "PASS plan and role consistency, layers, deterministic output, controls, continuity, peak guard, outro"
+  ],
+  "reference_table_hashes": {
+    "01_cold_intimate.bin": "67865111a440c75b60766ad5bed6676b739b4e57b4f0267bee728cfadd2cdb72",
+    "02_sub_impact.bin": "c05fabcee5788f249e193730b00ea3089b4d0f3279266146079f004b7319fc35",
+    "03_dark_authority.bin": "dee5eb30e8e8fa15bdcd9051f4fd3f2a3aefb0fc4a41c2f1a6225a6db68504b5",
+    "04_wide_cinematic.bin": "115e7c86cfbbac77d09d22d66b3db1ce14ae8b6e749123b93aed2f4ef623a105",
+    "05_dark_outro.bin": "199dc68730b648f4f7960a99ab650301dc1d47a1a9b483f541300a83625df989"
+  },
+  "apk_static_audit": "PENDING"
+}

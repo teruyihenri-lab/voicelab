@@ -11,7 +11,7 @@
 // Input: headerless little-endian 16-bit stereo PCM at the requested sample rate.
 JNIEXPORT jint JNICALL Java_com_hanzi_voicelab_core_NativeMp3_encodeNative(JNIEnv *env,jobject self,jstring jraw,jstring jout,jint rate,jint kbps){
     (void)self;
-    if(rate!=48000 || !(kbps==128||kbps==192||kbps==256||kbps==320))return -10;
+    if((rate!=48000 && rate!=44100) || !(kbps==128||kbps==192||kbps==256||kbps==320))return -10;
     const char *raw=(*env)->GetStringUTFChars(env,jraw,NULL); if(!raw)return -11;
     const char *out=(*env)->GetStringUTFChars(env,jout,NULL); if(!out){(*env)->ReleaseStringUTFChars(env,jraw,raw);return -11;}
     FILE *f=fopen(raw,"rb"),*g=NULL; lame_t enc=NULL; int code=-1;

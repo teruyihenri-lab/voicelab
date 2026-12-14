@@ -9,3 +9,9 @@ Build-time downloads are SHA-256 pinned in `scripts/build-android.sh`. All TTS a
 - espeak-ng phonemization data shipped with model archives. See https://github.com/espeak-ng/espeak-ng for licensing and corresponding sources. ONNX Runtime: https://github.com/microsoft/onnxruntime .
 
 Private evaluation build; before public redistribution, review all third-party license/notice and corresponding-source obligations, including phonemizer dependencies, not just model cards. No claim that all redistribution obligations have been fully audited.
+
+## Reference Edition 1.2 additions
+
+- Pocket TTS int8 ONNX archive `sherpa-onnx-pocket-tts-int8-2026-01-26.tar.bz2` from sherpa-onnx tts-models releases. Official archive SHA-256 `f4da7c7bd465f7b91e89191487fe90504396a51d6f0bcf94d0787633e2657293`. Original model and export projects: https://github.com/kyutai-labs/pocket-tts and https://github.com/KevinAHM/pocket-tts-onnx-export . Upstream README and LICENSE included; weights CC-BY-4.0, code Apache-2.0 as identified by the release README. Preserve notices. No reference-model demo WAVs included.
+- NumPy 2.3.5 / SciPy 1.17.0 are build-host-only dependencies for coefficient and seeded noise tables. No bundled Python binaries. Original mixer source included for reproducibility.
+- `private_voice_refs/`: three short estimated-dialogue WAVs from the user's supplied mixed reference, reused from the private local Pocket TTS research. They are conditioning inputs, not production music or output clips. Private evaluation only; permission for public redistribution or third-party voice use has not been independently established.

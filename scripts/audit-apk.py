@@ -3,7 +3,7 @@ apk=pathlib.Path(sys.argv[1]); sdk=pathlib.Path(sys.argv[2]);tc=pathlib.Path(sys
 def command(args): return subprocess.check_output([str(x) for x in args],stderr=subprocess.STDOUT,text=True)
 assert apk.is_file(),apk
 signature=command([bt/'apksigner','verify','--verbose',apk]); print(signature)
-manifest=command([bt/'aapt','dump','badging',apk]);print(manifest[:3500]);assert "targetSdkVersion:'35'" in manifest and "package: name='com.hanzi.voicelab.cinematic'" in manifest
+manifest=command([bt/'aapt','dump','badging',apk]);print(manifest[:3500]);assert "targetSdkVersion:'35'" in manifest and "package: name='com.hanzi.voicelab.reference'" in manifest
 permissions=command([bt/'aapt','dump','permissions',apk]);assert 'android.permission.INTERNET' not in permissions,permissions
 command([bt/'zipalign','-c','-P','16','-v','4',apk])
 with zipfile.ZipFile(apk) as z, tempfile.TemporaryDirectory() as tmp:
@@ -20,7 +20,7 @@ with zipfile.ZipFile(apk) as z, tempfile.TemporaryDirectory() as tmp:
     for row in rows:
         sha,size,path=row.split('\t');p='assets/models/'+path;assert p in names and p not in paths;paths.add(p);assert z.getinfo(p).file_size==int(size)
         with z.open(p) as f: assert hashlib.file_digest(f,'sha256').hexdigest()==sha,p
-    for p in ['kokoro/model.onnx','kokoro/voices.bin','kokoro/tokens.txt','sq/model.onnx','sq/tokens.txt']: assert 'assets/models/'+p in paths,p
+    for p in ['kokoro/model.onnx','kokoro/voices.bin','kokoro/tokens.txt','sq/model.onnx','sq/tokens.txt','pocket/lm_flow.int8.onnx','pocket/lm_main.int8.onnx','pocket/encoder.onnx','pocket/decoder.int8.onnx','pocket/text_conditioner.onnx','pocket/vocab.json','pocket/token_scores.json','pocket/refs/A_intimate.wav','pocket/refs/B_authority.wav','pocket/refs/C_wide.wav','coldmix/01_cold_intimate.bin','coldmix/02_sub_impact.bin','coldmix/03_dark_authority.bin','coldmix/04_wide_cinematic.bin','coldmix/05_dark_outro.bin']: assert 'assets/models/'+p in paths,p
 with apk.open('rb') as f: sha=hashlib.file_digest(f,'sha256').hexdigest()
-report={'status':'APK_STATIC_PASS','apk':apk.name,'bytes':apk.stat().st_size,'sha256':sha,'native_libraries':libs,'model_files_verified':len(rows),'target_sdk':35,'abi':'arm64-v8a','internet_permission':False,'signature_verified':True,'elf_alignment_16k':True,'device_execution':'NOT_TESTED'}
+report={'status':'APK_STATIC_PASS','apk':apk.name,'bytes':apk.stat().st_size,'sha256':sha,'native_libraries':libs,'model_files_verified':len(rows),'target_sdk':35,'abi':'arm64-v8a','internet_permission':False,'signature_verified':True,'elf_alignment_16k':True,'pocket_tts_embedded':True,'reference_mixer_tables':5,'reference_voices':3,'device_execution':'NOT_TESTED'}
 pathlib.Path('evidence').mkdir(exist_ok=True);pathlib.Path('evidence/apk-audit.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report,indent=2))

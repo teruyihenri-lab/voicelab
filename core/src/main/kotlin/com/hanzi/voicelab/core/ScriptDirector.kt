@@ -1,12 +1,13 @@
 package com.hanzi.voicelab.core
 import java.util.Locale
 
-enum class Language(val label:String) { EN("English • Kokoro"), SQ("Shqip • Piper Edon") }
+enum class Language(val label:String) { POCKET("English • Pocket TTS (Reference)"), EN("English • Kokoro"), SQ("Shqip • Piper Edon") }
 data class Voice(val sid:Int,val name:String)
 object Voices {
     // IDs 0–27 from official Kokoro v1.0 model mapping.
     val english = listOf("af_alloy","af_aoede","af_bella","af_heart","af_jessica","af_kore","af_nicole","af_nova","af_river","af_sarah","af_sky","am_adam","am_echo","am_eric","am_fenrir","am_liam","am_michael","am_onyx","am_puck","am_santa","bf_alice","bf_emma","bf_isabella","bf_lily","bm_daniel","bm_fable","bm_george","bm_lewis").mapIndexed{ i,n -> Voice(i,n) }
-    fun list(lang:Language)=if(lang==Language.EN) english else listOf(Voice(0,"Edon"))
+    val pocket = listOf(Voice(0,"Reference A · Intimate"),Voice(1,"Reference B · Authority"),Voice(2,"Reference C · Wide"))
+    fun list(lang:Language)=when(lang){Language.POCKET->pocket;Language.EN->english;Language.SQ->listOf(Voice(0,"Edon"))}
 }
 data class Segment(val text:String,val role:String,val sid:Int,val presetId:String,val reason:String,val layerSid:Int?=null)
 data class ScriptPlan(val language:Language,val segments:List<Segment>) {
@@ -37,6 +38,7 @@ object ScriptDirector {
         val validLabels=lines.mapNotNull{label.matchEntire(it)?.groupValues?.get(1)?.trim()?.lowercase(Locale.ROOT)}.filter{it !in metadata}
         // A single colon could be prose. Require two labelled lines or an explicit narrator label.
         val dialogue = validLabels.size>=2 || validLabels.any{it in listOf("narrator","narratori","narration")}
+        val pool=if(language==Language.POCKET)listOf(0,1,2)else rolePool
         val roleIds=linkedMapOf<String,Int>()
         var quoteIndex=0
         val result=mutableListOf<Segment>()
@@ -50,9 +52,9 @@ object ScriptDirector {
             if(raw.isBlank())continue
             val normalized=role.lowercase(Locale.ROOT).let{if(it in listOf("narratori","narration"))"narrator" else it}
             val sid=if(!auto||language==Language.SQ)manualSid else roleIds.getOrPut(normalized){
-                require(roleIds.size<rolePool.size){"Shumë folës; maksimumi ${rolePool.size}."}
+                if(language==Language.EN)require(roleIds.size<rolePool.size){"Shumë folës; maksimumi ${rolePool.size}."}
                 if(normalized=="narrator"&&!roleIds.containsValue(manualSid))manualSid
-                else rolePool.first{it !in roleIds.values}
+                else pool.firstOrNull{it !in roleIds.values}?:pool[roleIds.size%pool.size]
             }
             for(chunk in chunks(raw)){
                 val mood=if(auto)moods.firstOrNull{it.second.containsMatchIn(chunk)} else null
@@ -68,7 +70,7 @@ object ScriptDirector {
                 when { result.size==1 -> "dark_authority"; i==0 -> "cold_intimate"; i==result.lastIndex -> "wide_cinematic"; i==result.lastIndex-1&&result.size>=4&&s.role.lowercase(Locale.ROOT) in listOf("narrator","narratori","narration") -> "epic"; else -> "dark_authority" }
             } else s.presetId
             val layer=if(layering&&style in setOf("sub_impact","epic","wide_cinematic","dark_authority")&&s.text.length<=150) {
-                if(language==Language.SQ) 0 else listOf(14,3,13,25,17).first{it!=s.sid}
+                when(language){Language.SQ->0;Language.POCKET->(s.sid+1)%3;Language.EN->listOf(14,3,13,25,17).first{it!=s.sid}}
             } else null
             s.copy(presetId=style,layerSid=layer,reason=if(style!=s.presetId)"cinematic arc" else s.reason)
         }

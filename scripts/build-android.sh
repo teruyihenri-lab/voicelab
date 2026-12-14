@@ -23,8 +23,12 @@ BASE=https://github.com/k2-fsa/sherpa-onnx/releases/download
 fetch sherpa-onnx.aar f6c225258b8528ab7537ff92fbb452df4c68d31632c19f45c8ddb9b56eea238d "$BASE/v1.12.40/sherpa-onnx-static-link-onnxruntime-1.12.40.aar"
 fetch kokoro.tar.bz2 60703707bc05ccd48d60e1eb723f38b07d6e474795a0b6a588d7220400e0f7a4 "$BASE/tts-models/kokoro-multi-lang-v1_0.tar.bz2"
 fetch sq.tar.bz2 2d7a3b3647a499ad40a28662edd5ff50eb8594ad7ace94a5d3525e280212bf99 "$BASE/tts-models/vits-piper-sq_AL-edon-medium.tar.bz2"
+fetch pocket.tar.bz2 f4da7c7bd465f7b91e89191487fe90504396a51d6f0bcf94d0787633e2657293 "$BASE/tts-models/sherpa-onnx-pocket-tts-int8-2026-01-26.tar.bz2"
 fetch lame-3.100.tar.gz ddfe36cab873794038ae2c1210557ad34857a4b6bdc515785d1da9e175b1da1e https://deb.debian.org/debian/pool/main/l/lame/lame_3.100.orig.tar.gz https://downloads.sourceforge.net/project/lame/lame/3.100/lame-3.100.tar.gz
 cp "$CACHE/sherpa-onnx.aar" app/libs/sherpa-onnx.aar
+# Build-host numerical tables, not a Python runtime on the phone.
+python3 -m pip install --disable-pip-version-check --only-binary=:all: numpy==2.3.5 scipy==1.17.0
+python3 scripts/generate-reference-data.py
 python3 - "$CACHE" <<'PY'
 import sys, tarfile, pathlib, shutil, hashlib, zipfile
 cache=pathlib.Path(sys.argv[1]); dest=pathlib.Path('app/src/main/assets/models'); notices=pathlib.Path('app/src/main/assets/notices')
@@ -48,6 +52,28 @@ for slug,filename in [('kokoro','kokoro.tar.bz2'),('sq','sq.tar.bz2')]:
         if p.is_file() and ('license' in p.name.lower() or 'card' in p.name.lower() or 'copying' in p.name.lower() or p.name.lower()=='readme.md'):
             shutil.copyfile(p,notices/(slug+'-'+p.name))
     print(slug, 'model bytes', (target/'model.onnx').stat().st_size)
+# Pocket TTS model archive: keep all five networks, vocabulary and notices; omit upstream demo WAVs.
+staging=cache/'pocket-extract';shutil.rmtree(staging,ignore_errors=True);staging.mkdir()
+with tarfile.open(cache/'pocket.tar.bz2') as t:
+    for m in t.getmembers():
+        q=pathlib.PurePosixPath(m.name)
+        if q.is_absolute() or '..' in q.parts or not (m.isfile() or m.isdir()):raise RuntimeError('Unsafe archive member: '+m.name)
+    t.extractall(staging,filter='data')
+source=next(staging.rglob('lm_main.int8.onnx')).parent
+target=dest/'pocket';shutil.rmtree(target,ignore_errors=True);target.mkdir()
+for name in ['lm_flow.int8.onnx','lm_main.int8.onnx','encoder.onnx','decoder.int8.onnx','text_conditioner.onnx','vocab.json','token_scores.json','LICENSE','README.md']:
+    shutil.copyfile(source/name,target/name)
+for name in ['LICENSE','README.md']:shutil.copyfile(source/name,notices/('pocket-'+name))
+refs=target/'refs';refs.mkdir()
+ref_hashes={'A_intimate.wav':'566b2a6e644373f3c73ea61a74eb2c98186e4c4c154b4fd6648274c09a44fb9f','B_authority.wav':'6ae15fea35a56136fd2dd91b761181d4a6dda5d9a33533b7a790550024b1040a','C_wide.wav':'07353551b68e3ec37d033ebc03352d4d042f7b31c367f576fd1f709fa00cc41f'}
+import wave
+for name,digest in ref_hashes.items():
+    p=pathlib.Path('private_voice_refs')/name
+    assert hashlib.sha256(p.read_bytes()).hexdigest()==digest,name
+    with wave.open(str(p),'rb') as w:assert (w.getframerate(),w.getnchannels(),w.getsampwidth())==(24000,1,2)
+    shutil.copyfile(p,refs/name)
+# Only the verified copies inside models/pocket are packaged.
+print('Pocket TTS files',len(list(target.glob('*.onnx'))),'reference voices',len(ref_hashes))
 rows=[]
 for p in sorted(dest.rglob('*')):
     if p.is_file() and p.name!='manifest.sha256':

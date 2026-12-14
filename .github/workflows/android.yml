@@ -1,4 +1,4 @@
-name: VoiceLab Cinematic Android 15 ARM64
+name: VoiceLab Reference Android 15 ARM64
 on:
   workflow_dispatch:
   push:
@@ -6,6 +6,8 @@ on:
     paths:
       - '.github/workflows/android.yml'
       - 'app/**'
+      - 'private_voice_refs/**'
+      - 'docs/original_cold_mix/**'
       - 'core/**'
       - 'native/**'
       - 'scripts/**'
@@ -28,7 +30,7 @@ jobs:
           java-version: '17'
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: '3.13'
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
@@ -59,13 +61,13 @@ jobs:
           set -euo pipefail
           bash scripts/build-android.sh
           mkdir -p delivery
-          cp app/build/outputs/apk/debug/app-debug.apk delivery/Hanzi-VoiceLab-Cinematic-v1.1-arm64.apk
-          cp evidence/apk-audit.json evidence/host-audit.json delivery/
+          cp app/build/outputs/apk/debug/app-debug.apk delivery/Hanzi-VoiceLab-Reference-v1.2-arm64.apk
+          cp evidence/apk-audit.json evidence/reference-host-audit.json delivery/
           (cd delivery && sha256sum *.apk > SHA256SUMS)
       - name: Upload signed offline APK
         uses: actions/upload-artifact@v4
         with:
-          name: Hanzi-VoiceLab-Cinematic-v1.1-ARM64
+          name: Hanzi-VoiceLab-Reference-v1.2-ARM64
           path: delivery/
           compression-level: 0
           if-no-files-found: error

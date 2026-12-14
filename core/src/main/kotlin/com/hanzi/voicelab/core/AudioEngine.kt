@@ -115,19 +115,19 @@ object AudioEngine {
 }
 
 /** Signed 16-bit stereo PCM, written in bounded blocks; no entire-program buffer. */
-class PcmWriter(file:File):Closeable {
+class PcmWriter(file:File, private val rate:Int=OUTPUT_RATE):Closeable {
     private val stream=BufferedOutputStream(FileOutputStream(file),65536)
     var frames:Long=0;private set
-    fun write(audio:StereoAudio){require(audio.rate==OUTPUT_RATE);val buf=ByteArray(8192);var k=0
+    fun write(audio:StereoAudio){require(audio.rate==rate);val buf=ByteArray(8192);var k=0
         for(v in audio.samples){require(v.isFinite());val s=(v.coerceIn(-1f,1f)*32767).roundToInt();buf[k++]=(s and 255).toByte();buf[k++]=((s shr 8) and 255).toByte();if(k==buf.size){stream.write(buf);k=0}}
         if(k>0)stream.write(buf,0,k);frames+=audio.frames
     }
-    fun gap(ms:Int){require(ms in 0..2000);val n=OUTPUT_RATE*ms/1000;val zeros=ByteArray(4096);var bytes=n*4;while(bytes>0){val chunk=min(bytes,zeros.size);stream.write(zeros,0,chunk);bytes-=chunk};frames+=n}
+    fun gap(ms:Int){require(ms in 0..2000);val n=rate*ms/1000;val zeros=ByteArray(4096);var bytes=n*4;while(bytes>0){val chunk=min(bytes,zeros.size);stream.write(zeros,0,chunk);bytes-=chunk};frames+=n}
     override fun close()=stream.close()
 }
 
 object NativeMp3 {
     init {System.loadLibrary("voicemix_lame")}
     private external fun encodeNative(raw:String,mp3:String,rate:Int,kbps:Int):Int
-    fun encode(raw:File,mp3:File,kbps:Int=256){require(kbps in listOf(128,192,256,320));require(raw.isFile&&raw.length()>0&&raw.length()%4==0L);require(!mp3.exists());val r=encodeNative(raw.absolutePath,mp3.absolutePath,OUTPUT_RATE,kbps);if(r!=0||!mp3.isFile||mp3.length()<100){mp3.delete();error("MP3 encoding failed: $r")}}
+    fun encode(raw:File,mp3:File,kbps:Int=256,rate:Int=OUTPUT_RATE){require(rate==OUTPUT_RATE||rate==REFERENCE_RATE);require(kbps in listOf(128,192,256,320));require(raw.isFile&&raw.length()>0&&raw.length()%4==0L);require(!mp3.exists());val r=encodeNative(raw.absolutePath,mp3.absolutePath,rate,kbps);if(r!=0||!mp3.isFile||mp3.length()<100){mp3.delete();error("MP3 encoding failed: $r")}}
 }
