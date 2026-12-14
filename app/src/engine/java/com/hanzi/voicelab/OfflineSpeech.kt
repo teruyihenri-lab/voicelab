@@ -6,46 +6,8 @@ import com.k2fsa.sherpa.onnx.*
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicBoolean
 
-object ModelStore {
-    /** All model files are packaged in the APK. Extract to private storage, hash each file.
-     * No network code and no Android platform TTS fallback. */
-    fun ensure(context:Context,lang:Language,cancel:AtomicBoolean,progress:(String)->Unit):File {
-        return ensureFolder(context, when(lang){Language.POCKET->"pocket"; Language.EN->"kokoro"; Language.SQ->"sq"},cancel,progress)
-    }
-    fun ensureFolder(context:Context,folder:String,cancel:AtomicBoolean,progress:(String)->Unit):File {
-        require(folder in setOf("pocket","kokoro","sq","coldmix","rvc"))
-        val lines=context.assets.open("models/manifest.sha256").bufferedReader().use{it.readLines()}
-        val required=lines.filter{it.isNotBlank()}.map{val fields=it.split('\t');require(fields.size==3);Triple(fields[0],fields[1].toLong(),fields[2])}.filter{it.third.startsWith("$folder/")}
-        require(required.isNotEmpty()){ "Modeli offline mungon në APK." }
-        val root=File(context.filesDir,"model-v1").apply{mkdirs()}
-        val dest=File(root,folder)
-        val version=MessageDigest.getInstance("SHA-256").digest(required.joinToString("\n").toByteArray()).hex()
-        val ready=File(dest,".verified")
-        if(ready.isFile&&ready.readText()==version&&required.all{(_,size,path)->File(root,path).let{it.isFile&&it.length()==size}})return dest
-        val needed=required.sumOf{it.second}
-        require(root.usableSpace>needed+64*1024*1024L){"Nuk ka hapësirë të mjaftueshme për modelin offline."}
-        val temp=File(root,"${folder}.partial");temp.deleteRecursively();temp.mkdirs()
-        try{
-            required.forEachIndexed{i,(hash,size,path)->
-                check(!cancel.get()){ "U anulua." }
-                require(path.startsWith("$folder/")&&!path.contains("..")&&!path.contains('\\'))
-                val file=File(temp,path.removePrefix("$folder/"));file.parentFile!!.mkdirs()
-                val md=MessageDigest.getInstance("SHA-256")
-                context.assets.open("models/$path").use{input->file.outputStream().use{output->val buf=ByteArray(131072);while(true){check(!cancel.get()){ "U anulua." };val n=input.read(buf);if(n<0)break;md.update(buf,0,n);output.write(buf,0,n)}}}
-                require(file.length()==size&&md.digest().hex()==hash){"Integriteti i modelit dështoi: $path"}
-                if(i%20==0||i==required.lastIndex)progress("Po verifikoj modelin ${i+1}/${required.size}")
-            }
-            File(temp,".verified").writeText(version)
-            if(dest.exists())dest.deleteRecursively()
-            check(temp.renameTo(dest)){ "Nuk u ruajt modeli." }
-        }finally{if(temp.exists())temp.deleteRecursively()}
-        return dest
-    }
-    private fun ByteArray.hex()=joinToString(""){"%02x".format(it.toInt() and 255)}
-}
 class OfflineSpeech(context:Context,private val language:Language,private val cancel:AtomicBoolean,progress:(String)->Unit):LocalSpeech {
     private val tts:OfflineTts
     private val references:List<FloatArray>

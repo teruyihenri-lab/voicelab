@@ -15,7 +15,7 @@ import kotlin.math.*
 
 /** Private evaluation of the community VenomMovieV8 model. No network or fallback.
  * Pipeline follows the CPU-tested research: ContentVec, RMVPE, pitch-conditioned RVC. */
-class RvcVoiceConverter(root: File, private val cancel: AtomicBoolean, private val model:File=File(root,"venom.onnx"), private val sampleRate:Int=32000, private val targetHz:Double=85.0, private val speakerId:Long=0L): AutoCloseable {
+class RvcVoiceConverter(contentModel:File, pitchModel:File, private val cancel:AtomicBoolean, private val model:File, private val sampleRate:Int=32000, private val targetHz:Double=85.0, private val speakerId:Long=0L): AutoCloseable {
     private val env=OrtEnvironment.getEnvironment()
     private val sessions=mutableListOf<OrtSession>()
     private val content:OrtSession
@@ -32,7 +32,7 @@ class RvcVoiceConverter(root: File, private val cancel: AtomicBoolean, private v
             }
         }
         try {
-            content=load(File(root,"contentvec.onnx"));pitch=load(File(root,"rmvpe.onnx"));synth=load(model)
+            content=load(contentModel);pitch=load(pitchModel);synth=load(model)
             check(content.inputNames.contains("audio")&&content.outputNames.contains("unit12"))
             check(pitch.inputNames.containsAll(setOf("waveform","threshold"))&&pitch.outputNames.contains("pitchf"))
             check(synth.inputNames.containsAll(setOf("feats","p_len","pitch","pitchf","sid"))&&synth.outputNames.contains("audio"))

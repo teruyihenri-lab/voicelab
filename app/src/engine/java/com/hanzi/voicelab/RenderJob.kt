@@ -9,7 +9,6 @@ import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.*
 
-data class RenderResult(val file:File,val seconds:Double,val segments:Int,val voices:Int,val styles:Int)
 object RenderJob {
     fun generate(context:Context,plan:ScriptPlan,controls:MixControls,kbps:Int,outro:Int,referenceMix:Boolean,voiceOnly:Boolean,characterStrength:Double,cancel:AtomicBoolean,progress:(Int,String)->Unit):RenderResult {
         val outputs=File(context.filesDir,"exports").apply{mkdirs()};val id=UUID.randomUUID().toString().take(12)
@@ -20,7 +19,7 @@ object RenderJob {
         val rate=if(useReference)REFERENCE_RATE else OUTPUT_RATE
         var converter:RvcVoiceConverter?=null;var converterId:String?=null
         val packs=VoicePacks.installed(File(context.filesDir,"voice-packs")).associateBy{it.id}
-        var rvcRoot:File?=null
+        var contentModel:File?=null;var pitchModel:File?=null
         fun effect(input:MonoAudio,segment:Segment):MonoAudio {
             val pack=segment.voicePackId?.let{requireNotNull(packs[it]){"Voice pack missing: $it"}}
             if(characterStrength==0.0)return input
@@ -29,8 +28,9 @@ object RenderJob {
             if(converter==null||converterId!=key){
                 converter?.close();converter=null;converterId=null;active()
                 progress(0,"Po hap modelin lokal RVC: ${pack?.title?:"Venom"}")
-                val base=rvcRoot?:ModelStore.ensureFolder(context,"rvc",cancel){progress(0,it)}.also{rvcRoot=it}
-                converter=if(pack==null)RvcVoiceConverter(base,cancel)else RvcVoiceConverter(base,cancel,pack.model,pack.sampleRate,pack.targetPitchHz,pack.speakerId)
+                val content=contentModel?:File(ModelStore.ensureFolder(context,"contentvec",cancel){progress(0,it)},"contentvec.onnx").also{contentModel=it}
+                val pitch=pitchModel?:File(ModelStore.ensureFolder(context,"rmvpe",cancel){progress(0,it)},"rmvpe.onnx").also{pitchModel=it}
+                converter=if(pack==null)RvcVoiceConverter(content,pitch,cancel,File(ModelStore.ensureFolder(context,"venom",cancel){progress(0,it)},"venom.onnx"))else RvcVoiceConverter(content,pitch,cancel,pack.model,pack.sampleRate,pack.targetPitchHz,pack.speakerId)
                 converterId=key
             }
             return requireNotNull(converter).convert(input,characterStrength)
