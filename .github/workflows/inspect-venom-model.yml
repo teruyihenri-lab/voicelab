@@ -1,0 +1,39 @@
+name: Research - Venom public model provenance
+on:
+  workflow_dispatch:
+  push:
+    branches: [research-character-voices]
+    paths: ['.github/workflows/inspect-venom-model.yml']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Inspect public model metadata (no execution of model files)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          python3 - <<'PY'
+          import json,urllib.request,urllib.error
+          url='https://huggingface.co/api/models/Homiebear/VenomMovieV8'
+          result={'source':url,'exact_voicechange_model_confirmed':False}
+          try:
+              with urllib.request.urlopen(url,timeout=45) as r: metadata=json.load(r)
+              result.update({'available':True,'model_id':metadata.get('id'),'commit':metadata.get('sha'),'private':metadata.get('private'),'gated':metadata.get('gated'),'cardData':metadata.get('cardData'),'tags':metadata.get('tags'),'siblings':metadata.get('siblings')})
+              license_id=(metadata.get('cardData') or {}).get('license')
+              result['declared_license']=license_id
+              result['redistribution_review']='REQUIRED'
+          except Exception as e:
+              result.update({'available':False,'error':str(e)})
+          print(json.dumps(result,indent=2))
+          open('evidence/venom-model-metadata.json','w').write(json.dumps(result,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: venom-public-model-metadata
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 7
