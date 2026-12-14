@@ -74,8 +74,6 @@ jobs:
         run: |
           set -euxo pipefail
           python research/venom/export_and_test.py infer
-          ffmpeg -y -v error -i research-output/venom_rvc.wav -c:a libmp3lame -b:a 192k research-output/venom_rvc.mp3
-          ffmpeg -v error -xerror -i research-output/venom_rvc.mp3 -f null -
           cp upstream-rvc/LICENSE research-output/RVC_EXPORTER_LICENSE.txt
       - uses: actions/upload-artifact@v4
         with:
