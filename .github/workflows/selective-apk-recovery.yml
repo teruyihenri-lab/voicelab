@@ -5,12 +5,14 @@ on:
     branches: [bulk-voices-v1.4]
     paths:
       - '.github/workflows/selective-apk-recovery.yml'
+      - 'core/src/main/kotlin/com/hanzi/voicelab/core/VoicePacks.kt'
+      - 'core/src/test/kotlin/com/hanzi/voicelab/core/StoredDescriptorTest.kt'
 permissions:
   contents: read
   actions: read
 concurrency:
   group: voicelab-selective-library
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   apk:
     runs-on: ubuntu-24.04

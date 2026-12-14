@@ -5,7 +5,8 @@ import java.io.InputStream
 import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.Properties
-import java.util.zip.ZipInputStream
+import java.util.zip.ZipFile
+import java.util.zip.CRC32
 
 /** Local, versioned, self-contained RVC v2/f0 pack. Common encoder and pitch models stay in the app. */
 data class VoicePack(val id:String,val title:String,val category:String,val modelBytes:Long,val sha256:String,val sampleRate:Int,val targetPitchHz:Double,val speakerId:Long,val source:String,val license:String,val model:File)
@@ -14,6 +15,7 @@ object VoicePacks {
     const val SCHEMA="hanzi-rvc-v2-f0-768-v1"
     private const val MAX_MODEL=512L*1024*1024
     private const val MAX_MANIFEST=16384L
+    private const val MAX_ARCHIVE=MAX_MODEL+MAX_MANIFEST+1024*1024
     private val idPattern=Regex("[a-z0-9][a-z0-9_-]{0,63}")
     private val hashPattern=Regex("[0-9a-f]{64}")
     private val names=setOf("voice.properties","voice.onnx")
@@ -47,15 +49,34 @@ object VoicePacks {
     fun install(input:InputStream,root:File,active:()->Unit={},validate:(VoicePack)->Unit):VoicePack {
         require(root.isDirectory||root.mkdirs());val temp=Files.createTempDirectory(root.toPath(),".import-").toFile()
         try {
-            val seen=mutableSetOf<String>();var total=0L
-            ZipInputStream(input.buffered()).use{zip->while(true){active();val entry=zip.nextEntry?:break
-                require(!entry.isDirectory&&entry.name in names&&seen.add(entry.name)){"Invalid or duplicate pack entry"}
-                val limit=if(entry.name=="voice.onnx")MAX_MODEL else MAX_MANIFEST
-                var size=0L;val output=File(temp,entry.name)
-                output.outputStream().use{out->val b=ByteArray(131072);while(true){active();val n=zip.read(b);if(n<0)break;size+=n;total+=n;require(size<=limit&&total<=MAX_MODEL+MAX_MANIFEST){"Pack exceeds file size limit"};out.write(b,0,n)}}
-                zip.closeEntry()
+            // GitHub artifact ZIPs can use STORED entries with data descriptors.
+            // ZipInputStream rejects them; a bounded on-disk ZIP and central directory work.
+            val archive=File(temp,".download.zip")
+            input.buffered().use{src->archive.outputStream().use{out->
+                val buf=ByteArray(131072);var received=0L
+                while(true){active();val n=src.read(buf);if(n<0)break;received+=n;require(received<=MAX_ARCHIVE){"ZIP archive exceeds size limit"};out.write(buf,0,n)}
+                require(received>0){"Empty ZIP archive"}
             }}
+            val seen=mutableSetOf<String>();var total=0L
+            ZipFile(archive).use{zip->
+                require(zip.size()==names.size){"Pack must contain exactly two files"}
+                val entries=zip.entries()
+                while(entries.hasMoreElements()){
+                    active();val entry=entries.nextElement()
+                    require(!entry.isDirectory&&entry.name in names&&seen.add(entry.name)){"Invalid or duplicate pack entry"}
+                    val limit=if(entry.name=="voice.onnx")MAX_MODEL else MAX_MANIFEST
+                    require(entry.size in 1..limit&&entry.crc>=0){"Invalid pack entry size or CRC"}
+                    require(entry.method==java.util.zip.ZipEntry.STORED||entry.method==java.util.zip.ZipEntry.DEFLATED){"Unsupported ZIP compression"}
+                    var size=0L;val crc=CRC32();val output=File(temp,entry.name)
+                    zip.getInputStream(entry).use{src->output.outputStream().use{out->
+                        val buf=ByteArray(131072)
+                        while(true){active();val n=src.read(buf);if(n<0)break;size+=n;total+=n;require(size<=limit&&size<=entry.size&&total<=MAX_MODEL+MAX_MANIFEST){"Pack exceeds file size limit"};crc.update(buf,0,n);out.write(buf,0,n)}
+                    }}
+                    require(size==entry.size&&crc.value==entry.crc){"ZIP entry CRC or size mismatch"}
+                }
+            }
             require(seen==names){"Pack must contain voice.properties and voice.onnx"}
+            require(archive.delete()){"Could not remove temporary archive"}
             val p=parse(File(temp,"voice.properties"),File(temp,"voice.onnx"));val dest=File(root,p.id)
             require(!dest.exists()){"Pack ID already installed; no files replaced"}
             require(p.model.length()==p.modelBytes&&digest(p.model,active)==p.sha256){"Model SHA-256 or size mismatch"}

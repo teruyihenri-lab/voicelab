@@ -1,0 +1,20 @@
+{
+  "date": "2026-12-14",
+  "actual_artifact": 16804965559,
+  "catalogue_artifact": 16802468560,
+  "observed_zip_method": "STORED",
+  "general_purpose_bit_flags": "0x8 (data descriptor)",
+  "previous_import_error": "java.util.zip.ZipException: only DEFLATED entries can have EXT descriptor",
+  "fixed_source_git_blob": "2c65d61cb085fe50eafe1d4b62e895fd7be62f85",
+  "actual_download_archive_import": "PASS",
+  "model_id": "mr-krabs-community",
+  "model_bytes": 110672777,
+  "model_sha256": "540b4163be85a5ddfd59a3182b80d38373864b19cd04c1c2b1b7e58d2d0d0073",
+  "previous_pack_regression": [
+    "french-narrator-community",
+    "gary-the-snail-community"
+  ],
+  "storage_smoke": "PASS (install, nine rejection checks, corrupt-length hidden)",
+  "actual_device_inference": false,
+  "site_equivalence": false
+}
