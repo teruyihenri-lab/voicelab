@@ -1,0 +1,100 @@
+{
+  "source_run": 49375902103,
+  "reference_artifact": 16802092412,
+  "abyss_independent": {
+    "status": "IMPROVED_ON_NEW_FIXTURE",
+    "before_db": 18.028058626967322,
+    "after_db": 12.40751583665785,
+    "relative_error_reduction": 0.31176639185663435,
+    "independent_utterance_and_synthetic_voice": true,
+    "exact_parity": false,
+    "listening_review_required": true,
+    "android_tested": false
+  },
+  "deep_effects": {
+    "giant": {
+      "baseline": {
+        "first_segment_db": 14.441640691312832,
+        "second_segment_db": 14.080880762737708,
+        "all_db": 14.269650460357678,
+        "peak": 0.7569705247879028,
+        "samples": 486644,
+        "offset_seconds": 1.78
+      },
+      "candidate": {
+        "first_segment_db": 10.976830637744152,
+        "second_segment_db": 10.33722915438545,
+        "all_db": 10.674669967081748,
+        "peak": 0.8799999952316284,
+        "samples": 486644,
+        "offset_seconds": 1.78
+      },
+      "relative_second_segment_error_reduction": 0.26586771604934667,
+      "fixed_semitones": -5,
+      "dry_highpass_rms_mix": 0.03,
+      "fit_variants": 145,
+      "reference_sha256": "eb60d427ab1e5dd840e809118f295355efbeffade5f0b9944321a177ca9f455e",
+      "local_sha256": "5468a23fdab314ffb4af673c0cfa7db4ac15628f33f282224616130cb0e7ad70",
+      "gains_db": [
+        10.737925438886073,
+        1.9541783845817666,
+        1.9478141868608732,
+        0.7574883770251568,
+        0,
+        0.4796356912752455,
+        -1.28184614618247,
+        -1.5741396182634797,
+        0.19513524271479143,
+        -2.0664286889869667,
+        0.5035353735119554
+      ],
+      "exact_parity": false,
+      "independent_utterance_validation": false,
+      "android_tested": false
+    },
+    "granite": {
+      "baseline": {
+        "first_segment_db": 16.290064170509233,
+        "second_segment_db": 15.033706137165028,
+        "all_db": 15.701181867804593,
+        "peak": 0.46944159269332886,
+        "samples": 486644,
+        "offset_seconds": 1.69
+      },
+      "candidate": {
+        "first_segment_db": 11.275283606629223,
+        "second_segment_db": 10.689610462529712,
+        "all_db": 10.998808123022746,
+        "peak": 0.8799999952316284,
+        "samples": 486644,
+        "offset_seconds": 1.69
+      },
+      "relative_second_segment_error_reduction": 0.28895706986690517,
+      "fixed_semitones": -5,
+      "dry_highpass_rms_mix": 0.07,
+      "fit_variants": 145,
+      "reference_sha256": "3f033108811c0ddf74ce1b56e2ced0953cbf936ecd6daeb5a9e0986df224fba7",
+      "local_sha256": "4da50a4a193b653f5f4578d9611ef12f2574592971fc81186a99419d486db5dd",
+      "gains_db": [
+        9.418603583323966,
+        -0.9322785434322185,
+        -0.3678549162096072,
+        0.10213517772115832,
+        0,
+        1.6142127776453918,
+        -1.5959432257622268,
+        -1.3714389643507037,
+        -1.2312337482592532,
+        -3.3027521090914433,
+        -3.123961893818862
+      ],
+      "exact_parity": false,
+      "independent_utterance_validation": false,
+      "android_tested": false
+    }
+  },
+  "regression": "PASS 240/240 local speech/effect signal checks after both candidates integrated",
+  "deep_signal_checks": "PASS 200 profile/strength/rate/pitch combinations plus silence",
+  "abyss_byte_identical_to_previous_ci_fixture": true,
+  "exact_parity": false
+}

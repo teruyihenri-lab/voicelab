@@ -1,4 +1,4 @@
-name: Acoustic research - independent Abyss validation and deep effects
+name: Acoustic research - independent Giant and Granite validation
 on:
   workflow_dispatch:
   push:
@@ -7,7 +7,7 @@ on:
       - '.github/workflows/acoustic-browser.yml'
       - 'research/acoustic/browser-capture.mjs'
       - 'research/acoustic/browser-compare.py'
-      - 'core/src/main/kotlin/com/hanzi/voicelab/core/AbyssReference.kt'
+      - 'core/src/main/kotlin/com/hanzi/voicelab/core/DeepReference.kt'
 permissions:
   contents: read
 concurrency:
@@ -37,7 +37,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends ffmpeg espeak-ng python3-numpy python3-scipy
           R=/tmp/vl-browser-reference
-          espeak-ng -v en-us+f3 -s 145 -w "$R/speech.wav" "Beyond the old lighthouse, a quiet sea meets the moonlit sky. The keeper opens a small wooden box and finds a compass wrapped in blue cloth. Three boats are returning from the harbor. Count the stars, remember the path, and keep the lantern burning until the morning tide."
+          espeak-ng -v en-us+m3 -s 148 -w "$R/speech.wav" "When the rain stops, we will cross the bridge and explore the narrow street. A silver bicycle waits beside the bakery, where warm bread is cooling on a shelf. Follow the sound of the clock and tell me what you remember about the garden behind the station."
           ffmpeg -v error -y -i "$R/speech.wav" -af "apad=pad_dur=1.2" -ar 48000 -ac 1 -c:a pcm_s16le "$R/dry.wav"
           ffmpeg -v error -y -i "$R/dry.wav" -ar 24000 -ac 1 -f f32le "$R/dry.f32"
           cp "$R/dry.f32" "$R/input.f32"
@@ -48,16 +48,15 @@ jobs:
           fi
           mkdir -p /tmp/ref-java
           javac -d /tmp/ref-java core/src/main/java/sonic/Sonic.java
-          kotlinc core/src/main/kotlin/com/hanzi/voicelab/core/*.kt tests/ReferenceEffects.kt tests/CheckAbyss.kt -cp /tmp/ref-java -include-runtime -d /tmp/reference-effects.jar
+          kotlinc core/src/main/kotlin/com/hanzi/voicelab/core/*.kt tests/ReferenceEffects.kt tests/CheckAbyss.kt tests/CheckDeepEffects.kt -cp /tmp/ref-java -include-runtime -d /tmp/reference-effects.jar
           java -cp /tmp/reference-effects.jar:/tmp/ref-java CheckAbyssKt "$R"
+          java -cp /tmp/reference-effects.jar:/tmp/ref-java CheckDeepEffectsKt
           java -cp /tmp/reference-effects.jar:/tmp/ref-java ReferenceEffectsKt "$R/dry.f32" "$R/local"
           cp core/src/main/kotlin/com/hanzi/voicelab/core/*.kt /tmp/baseline-core/
-          git show 8d30d162840d9faf49c9fea20cc67bc1b30a4646:core/src/main/kotlin/com/hanzi/voicelab/core/CharacterVoice.kt > /tmp/baseline-core/CharacterVoice.kt
-          kotlinc /tmp/baseline-core/*.kt tests/CheckAbyss.kt -cp /tmp/ref-java -include-runtime -d /tmp/baseline-reference.jar
+          git show 573dcb982ea4bea3de991714d07d91a1caf001fd:core/src/main/kotlin/com/hanzi/voicelab/core/CharacterVoice.kt > /tmp/baseline-core/CharacterVoice.kt
+          kotlinc /tmp/baseline-core/*.kt tests/ReferenceEffects.kt -cp /tmp/ref-java -include-runtime -d /tmp/baseline-reference.jar
           mkdir -p "$R/baseline"
-          cp "$R/input.f32" "$R/baseline/input.f32"
-          java -cp /tmp/baseline-reference.jar:/tmp/ref-java CheckAbyssKt "$R/baseline"
-          cp "$R/baseline/candidate-abyss.f32" "$R/baseline-abyss.f32"
+          java -cp /tmp/baseline-reference.jar:/tmp/ref-java ReferenceEffectsKt "$R/dry.f32" "$R/baseline"
           cp "$R/dry.wav" browser-results/input.wav
           printf 'INDEPENDENT_FIXTURE_AND_LOCAL_OUTPUTS_READY\n' > browser-results/status.txt
       - name: Prepare disposable browser environment
@@ -77,16 +76,16 @@ jobs:
           chmod 700 "$GITHUB_WORKSPACE"
           sudo chown -R vl-browser:vl-browser "$R"
           sudo chmod 700 "$R"
-      - name: Compare three free live effects through ordinary public controls
+      - name: Compare two deep effects on independent speech through ordinary public controls
         shell: bash
         run: |
           set -euo pipefail
           R=/tmp/vl-browser-reference
           NODE_BIN=$(command -v node)
           FAIL=0
-          # Three bounded normal UI recordings only, no catalogue crawling, paid jobs,
+          # Two bounded normal UI recordings only, no catalogue crawling, paid jobs,
           # repeated failed-access retries, accounts or bypass of any site limits.
-          for EFFECT in Abyss Giant Granite; do
+          for EFFECT in Giant Granite; do
             SLUG=$(printf '%s' "$EFFECT" | tr '[:upper:]' '[:lower:]')
             OUT="browser-results/$SLUG"
             mkdir -p "$OUT"
@@ -109,8 +108,8 @@ jobs:
             sudo chown "$(id -u):$(id -g)" "$OUT/local.f32"
             ffmpeg -v error -y -f f32le -ar 24000 -ac 1 -i "$OUT/local.f32" "$OUT/local.wav"
             /usr/bin/python3 research/acoustic/browser-compare.py "$OUT/reference.f32" "$OUT/local.f32" "$OUT/comparison.json"
-            if [ "$SLUG" = abyss ]; then
-              sudo cp "$R/baseline-abyss.f32" "$OUT/baseline.f32"
+            if [ "$SLUG" = giant ] || [ "$SLUG" = granite ]; then
+              sudo cp "$R/baseline/$SLUG.f32" "$OUT/baseline.f32"
               sudo chown "$(id -u):$(id -g)" "$OUT/baseline.f32"
               /usr/bin/python3 research/acoustic/browser-compare.py "$OUT/reference.f32" "$OUT/baseline.f32" "$OUT/baseline-comparison.json"
               /usr/bin/python3 - "$OUT" <<'PY'
@@ -131,11 +130,11 @@ jobs:
             printf 'ONE_OR_MORE_CAPTURES_FAILED\n' > browser-results/status.txt
             exit 1
           fi
-          printf 'THREE_REFERENCE_CAPTURES_MEASURED_NOT_PARITY_APPROVED\n' > browser-results/status.txt
+          printf 'TWO_INDEPENDENT_REFERENCE_CAPTURES_MEASURED_NOT_PARITY_APPROVED\n' > browser-results/status.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: VoiceLab-deep-effects-independent-validation
+          name: VoiceLab-giant-granite-independent-validation
           path: browser-results/
           if-no-files-found: warn
           retention-days: 7

@@ -159,6 +159,10 @@ object CharacterVoiceEngine {
             val calibrated=AbyssReference.apply(raw,strength,::pitch){filter(it,35.0,true)}
             return MonoAudio(norm(calibrated,.13,.88),SR)
         }
+        if(profile==CharacterVoice.GIANT||profile==CharacterVoice.GRANITE){
+            val calibrated=DeepReference.apply(raw,profile,strength,::pitch){x,hz->filter(x,hz,true)}
+            return MonoAudio(norm(calibrated,.13,.88),SR)
+        }
         val source=norm(filter(raw,45.0,true),.13,.75)
         profile.localEffect?.let { return MonoAudio(norm(LocalEffects.apply(source,it,strength,::pitch),.13,.88),SR) }
         val f0=estimatePitch(MonoAudio(source,SR))?:if(profile==CharacterVoice.ABYSS)115.0 else 130.0
