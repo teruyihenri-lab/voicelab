@@ -19,7 +19,7 @@ android {
 dependencies {
     implementation(project(":core"))
     implementation(files("libs/sherpa-onnx.aar"))
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.22.1")
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.27.0")
 }
 // Do not permit a fake APK that has no offline model or encoder.
 tasks.named("preBuild") {
