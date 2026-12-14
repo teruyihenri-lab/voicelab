@@ -1,0 +1,85 @@
+name: Research - local reference-conditioned speech
+on:
+  workflow_dispatch:
+  push:
+    branches: [research-pocket-tts]
+    paths: ['.github/workflows/research-pocket-tts.yml']
+permissions:
+  contents: read
+jobs:
+  acquire:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Acquire and verify official CPU runtime and models
+        shell: bash
+        run: |
+          set -euxo pipefail
+          mkdir -p downloads runtime transport
+          base=https://github.com/k2-fsa/sherpa-onnx/releases/download
+          curl --fail --location --retry 3 "$base/v1.12.40/sherpa-onnx-v1.12.40-linux-x64-static.tar.bz2" -o downloads/runtime.tar.bz2
+          curl --fail --location --retry 3 "$base/tts-models/sherpa-onnx-pocket-tts-int8-2026-01-26.tar.bz2" -o downloads/pocket.tar.bz2
+          echo "7e763df44f3e96aa3f612bf7a39a1196daf0e1ed3194591e0f186d24a8b14534  downloads/runtime.tar.bz2" | sha256sum -c
+          echo "f4da7c7bd465f7b91e89191487fe90504396a51d6f0bcf94d0787633e2657293  downloads/pocket.tar.bz2" | sha256sum -c
+          tar -xjf downloads/runtime.tar.bz2 -C runtime
+          bin=$(find runtime -type f -name sherpa-onnx-offline-tts | head -n 1)
+          test -x "$bin"
+          mkdir -p bundle
+          cp "$bin" bundle/sherpa-onnx-offline-tts
+          ldd "$bin" || true
+          "$bin" --help > bundle/cli-help.txt 2>&1 || true
+          grep -E 'pocket|reference-audio' bundle/cli-help.txt
+          cp downloads/pocket.tar.bz2 bundle/
+          (cd bundle && sha256sum sherpa-onnx-offline-tts pocket.tar.bz2 cli-help.txt > SHA256SUMS)
+          tar -cf bundle.tar -C bundle .
+          sha256sum bundle.tar > transport/BUNDLE.sha256
+          split -b 24M -d -a 3 bundle.tar transport/pocket-part-
+          ls -lh transport
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pocket-runtime-000
+          path: transport/pocket-part-000
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pocket-runtime-001
+          path: transport/pocket-part-001
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pocket-runtime-002
+          path: transport/pocket-part-002
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pocket-runtime-003
+          path: transport/pocket-part-003
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pocket-runtime-004
+          path: transport/pocket-part-004
+          compression-level: 0
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pocket-runtime-005
+          path: transport/pocket-part-005
+          compression-level: 0
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pocket-runtime-006
+          path: transport/pocket-part-006
+          compression-level: 0
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pocket-runtime-007
+          path: transport/pocket-part-007
+          compression-level: 0
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pocket-runtime-manifest
+          path: transport/BUNDLE.sha256
