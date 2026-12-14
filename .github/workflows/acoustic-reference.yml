@@ -1,0 +1,100 @@
+name: Acoustic research - official local VoiceChange reference
+on:
+  workflow_dispatch:
+  push:
+    branches: [acoustic-parity-v1.4]
+    paths:
+      - '.github/workflows/acoustic-reference.yml'
+      - 'research/acoustic/**'
+      - 'tests/ReferenceEffects.kt'
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: voicechangeio/voicechange-integrations
+          ref: 0cd47681642204b49f1cfc2fdc207b0ed7881d18
+          path: upstream-reference
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare isolated reference test tools and official release
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p reference-results
+          printf 'PREPARING\n' > reference-results/status.txt
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth dbus-x11 at-spi2-core python3-pyatspi python3-numpy python3-scipy espeak-ng pulseaudio libgtk-3-0t64 libwebkit2gtk-4.1-0
+          R=/tmp/vl-official-reference
+          mkdir -p "$R/local"
+          curl -fL --retry 1 --connect-timeout 15 --max-time 180 --max-filesize 180000000 --proto '=https' --proto-redir '=https' https://voicechange.io/downloads/VoiceChange-0.1.56-linux-x86_64.AppImage -o "$R/VoiceChange.AppImage"
+          (cd "$R" && sha256sum VoiceChange.AppImage) > reference-results/official-app-sha256.txt
+          cp upstream-reference/mcp/client.js "$R/official-client.mjs"
+          cp upstream-reference/LICENSE "$R/official-client-LICENSE"
+          cp research/acoustic/{enable-api.py,capture.mjs,compare.py,run-isolated.sh} "$R/"
+          espeak-ng -v en-us -s 150 -w "$R/dry.wav" "The light is fading. Speak clearly, and listen to the voice in the darkness."
+          ffmpeg -v error -y -i "$R/dry.wav" -ar 24000 -ac 1 -f f32le "$R/dry.f32"
+          if ! command -v kotlinc >/dev/null; then
+            curl -fL --retry 2 https://github.com/JetBrains/kotlin/releases/download/v2.1.20/kotlin-compiler-2.1.20.zip -o /tmp/kotlin-reference.zip
+            unzip -q /tmp/kotlin-reference.zip -d /tmp/kotlin-reference
+            export PATH="/tmp/kotlin-reference/kotlinc/bin:$PATH"
+          fi
+          mkdir -p /tmp/ref-java
+          javac -d /tmp/ref-java core/src/main/java/sonic/Sonic.java
+          kotlinc core/src/main/kotlin/com/hanzi/voicelab/core/*.kt tests/ReferenceEffects.kt -cp /tmp/ref-java -include-runtime -d /tmp/reference-effects.jar
+          java -cp /tmp/reference-effects.jar:/tmp/ref-java ReferenceEffectsKt "$R/dry.f32" "$R/local"
+          cp "$R/dry.f32" reference-results/
+          printf 'LOCAL_EFFECTS_READY\n' > reference-results/status.txt
+      - name: Run official application through its documented UI and local API, offline
+        shell: bash
+        run: |
+          set -euo pipefail
+          R=/tmp/vl-official-reference
+          NODE_BIN=$(command -v node)
+          # Restrict the third-party program to a disposable account, with no repository
+          # files, tokens, private reference voices or network egress.
+          sudo useradd --system --create-home --home-dir /tmp/vl-oracle-home --shell /bin/bash vl-oracle
+          chmod 700 "$GITHUB_WORKSPACE"
+          sudo chown -R vl-oracle:vl-oracle "$R"
+          sudo chmod 700 "$R"
+          set +e
+          sudo unshare --net bash -c 'ip link set lo up || exit 1; exec runuser -u vl-oracle -- env -i HOME=/tmp/vl-oracle-home XDG_DATA_HOME=/tmp/vl-oracle-home/data XDG_RUNTIME_DIR=/tmp/vl-oracle-home/runtime NO_AT_BRIDGE=0 GTK_MODULES=gail:atk-bridge PATH=/usr/local/bin:/usr/bin:/bin NODE_BIN="$1" dbus-run-session -- xvfb-run -a -s "-screen 0 1280x900x24" bash /tmp/vl-official-reference/run-isolated.sh' _ "$NODE_BIN"
+          RESULT=$?
+          set -e
+          # Copy only explicit synthetic reference artifacts; never the app's home,
+          # control.json, logs, installer or proprietary model files.
+          if sudo test -d "$R/output"; then
+            sudo cp -r "$R/output/." reference-results/
+            sudo chown -R "$(id -u):$(id -g)" reference-results
+          fi
+          mkdir -p reference-results/local-wav reference-results/original-wav
+          for f in reference-results/reference/*.f32; do
+            [ -f "$f" ] || continue
+            n=$(basename "$f" .f32)
+            ffmpeg -v error -y -f f32le -ar 24000 -ac 1 -i "$f" "reference-results/original-wav/$n.wav"
+            sudo cp "$R/local/$n.f32" "/tmp/$n-local.f32"
+            sudo chown "$(id -u):$(id -g)" "/tmp/$n-local.f32"
+            ffmpeg -v error -y -f f32le -ar 24000 -ac 1 -i "/tmp/$n-local.f32" "reference-results/local-wav/$n.wav"
+            rm "/tmp/$n-local.f32"
+          done
+          exit "$RESULT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: VoiceLab-original-desktop-acoustic-reference
+          path: reference-results/
+          if-no-files-found: warn
+          retention-days: 7
