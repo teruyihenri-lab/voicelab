@@ -1,0 +1,27 @@
+{
+  "date": "2026-12-14",
+  "source_commit": "bc37c3aaaadbbceb7fb70af7bb25e447c8b2b59f",
+  "catalogue_run": 49379975806,
+  "catalogue_artifact": 16802468560,
+  "source_pack_artifact": 16801823916,
+  "actual_catalogue_entries": 4,
+  "actual_pack_hash_checks": [
+    "french-narrator-community",
+    "gary-the-snail-community"
+  ],
+  "actual_pack_import_structure": "PASS",
+  "individual_removal": "PASS",
+  "capacity_fixture": {
+    "entries": 3375,
+    "categories": 15,
+    "bytes": 819509,
+    "synthetic_metadata_only": true,
+    "round_trip": "PASS",
+    "refresh": "PASS",
+    "expiry": "PASS",
+    "duplicate_rejection": "PASS",
+    "over_5000_rejection": "PASS"
+  },
+  "android_execution": false,
+  "site_equivalence": false
+}
