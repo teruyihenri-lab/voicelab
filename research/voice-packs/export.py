@@ -24,8 +24,8 @@ COMMON = [
     ('rmvpe.onnx', 'https://huggingface.co/wok000/weights_gpl/resolve/d1b578cfcdf944dd3910786f7604754c79234b36/rmvpe/rmvpe_20231006.onnx', '84f0586308e36157f75b77c8591bf636d6719c0c4ba95f8faf3df479e7566219', 362003174),
 ]
 CANDIDATES = [
-    dict(id='mr-krabs-community', title='Mr. Krabs (community)', category='Cartoons', repo='quichequill/RVC-V2_Models', revision='c18737b660a5a615bc91cfe1cb851fe359376a55', filename='Mr. Krabs.zip', sha256='7818540913d01ab047d5d700d1fd0d6a30fd1ec151773b11fcaf57f22149ff1f', bytes=61214520, license='openrail; private evaluation, rights review required', target=110.0),
-    dict(id='minecraft-villager-community', title='Minecraft Villager (community)', category='Games', repo='kellermp4/RVC-Models', revision='7f5f1800b7fa043f83fc858adf4adfaa8a30c9ed', filename='Villager (Minecraft) - Weights.gg Model.zip', sha256='02c799ee9dfd5351949b2c80a2ddaab0c942e83b8855ff9b7b46782a0619950d', bytes=60610423, license='openrail; private evaluation, rights review required', target=130.0),
+    dict(id='mr-krabs-community', title='Mr. Krabs (community)', category='Cartoons', repo='quichequill/RVC-V2_Models', revision='c18737b660a5a615bc91cfe1cb851fe359376a55', filename='Mr. Krabs.zip', sha256='7818540913d01ab047d5d700d1fd0d6a30fd1ec151773b11fcaf57f22149ff1f', bytes=61214520, license='openrail; private evaluation, rights review required', target=120.0),
+    dict(id='minecraft-villager-community', title='Minecraft Villager (community)', category='Games', repo='kellermp4/RVC-Models', revision='7f5f1800b7fa043f83fc858adf4adfaa8a30c9ed', filename='Villager (Minecraft) - Weights.gg Model.zip', sha256='02c799ee9dfd5351949b2c80a2ddaab0c942e83b8855ff9b7b46782a0619950d', bytes=60610423, license='openrail; private evaluation, rights review required', target=150.0),
 ]
 
 def sha(path):
@@ -91,7 +91,8 @@ def export(candidate, dry, features, pitch):
     n = min(features.shape[1], pitch.size)
     voiced = pitch[(pitch > 50) & (pitch < 600)]
     assert voiced.size > 20
-    st = float(np.clip(12 * np.log2(candidate['target'] / np.median(voiced)), -12, 12))
+    gap = float(12 * np.log2(candidate['target'] / np.median(voiced)))
+    st = 0.0 if abs(gap) < 4.0 - 1e-10 else float(np.clip(gap, -12, 12))
     f0 = pitch[:n].copy() * 2**(st/12)
     mel = lambda f: 1127 * np.log1p(f/700)
     coarse = np.round(np.clip((mel(f0)-mel(50))*254/(mel(1100)-mel(50))+1,1,255)).astype(np.int64)
@@ -114,7 +115,7 @@ def export(candidate, dry, features, pitch):
     with zipfile.ZipFile(pack) as z:
         assert z.testzip() is None and set(z.namelist()) == {'voice.properties','voice.onnx'}
         with z.open('voice.onnx') as f: assert hashlib.file_digest(f,'sha256').hexdigest() == metadata['sha256']
-    return dict(status='REAL_RVC_CPU_SPEECH_PASS',source=candidate,manifest=metadata,seconds=len(y)/rate,preview_sha256=sha(preview),pack_sha256=sha(pack),target_pitch_note='Initial manual target, not measured VoiceChange pitch',exporter=EXPORTER,site_equivalence=False,android_tested=False,redistribution_cleared=False)
+    return dict(status='REAL_RVC_CPU_SPEECH_PASS',source=candidate,manifest=metadata,seconds=len(y)/rate,preview_sha256=sha(preview),pack_sha256=sha(pack),target_pitch_note='Published VoiceChange centre pitch used as reference; community model identity and acoustic match unverified',exporter=EXPORTER,site_equivalence=False,android_tested=False,redistribution_cleared=False)
 
 def main():
     import torch

@@ -4,6 +4,7 @@ import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import ai.onnxruntime.TensorInfo
+import com.hanzi.voicelab.core.AutoPitch
 import com.hanzi.voicelab.core.MonoAudio
 import com.hanzi.voicelab.core.ReferenceResampler
 import java.io.File
@@ -66,7 +67,7 @@ class RvcVoiceConverter(root: File, private val cancel: AtomicBoolean, private v
         val n=min(enc.shape[1].toInt()*2,f0.size);require(n>100)
         val voiced=f0.take(n).filter{it in 50f..600f}.sorted()
         val median=if(voiced.isEmpty())targetHz else voiced[voiced.size/2].toDouble()
-        val shift=(12.0*ln(targetHz/median)/ln(2.0)).coerceIn(-12.0,12.0)*strength
+        val shift=AutoPitch.semitones(median,targetHz,strength)
         val ratio=2.0.pow(shift/12.0)
         val fine=FloatArray(n){(f0[it].coerceAtLeast(0f)*ratio).toFloat()}
         val lo=1127.0*ln(1+50.0/700);val hi=1127.0*ln(1+1100.0/700)
