@@ -1,0 +1,66 @@
+name: VoiceLab batch public RVC candidate validation
+on:
+  workflow_dispatch:
+  push:
+    branches: [bulk-voices-v1.4]
+    paths:
+      - '.github/workflows/bulk-voices.yml'
+      - 'research/voice-packs/batch*'
+      - 'research/voice-packs/test_batch.py'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: voicelab-bulk-voice-research
+  cancel-in-progress: false
+jobs:
+  public_candidates:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Test metadata validation and inventory public sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m py_compile research/voice-packs/batch.py
+          python research/voice-packs/test_batch.py
+          python research/voice-packs/batch.py .pack-test/dry.wav --inventory-only
+      - uses: actions/checkout@v4
+        with:
+          repository: w-okada/voice-changer
+          ref: 7e2ce5c4800010bbc7604968bd29b802534fac05
+          path: upstream-rvc
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49351756315
+          name: venom-rvc-research-preview
+          path: .pack-test
+      - name: Export pinned community candidates and run real CPU speech
+        env:
+          TORCH_FORCE_WEIGHTS_ONLY_LOAD: '1'
+          OMP_NUM_THREADS: '4'
+          MKL_NUM_THREADS: '4'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --disable-pip-version-check numpy==1.26.4 scipy==1.15.3 onnx==1.18.0 onnxruntime==1.22.1
+          python research/voice-packs/batch.py .pack-test/dry.wav
+      - name: Upload private evaluation results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: VoiceLab-bulk-voice-research
+          path: |
+            batch-evidence/
+            verified-packs/
+          retention-days: 7
+          if-no-files-found: warn

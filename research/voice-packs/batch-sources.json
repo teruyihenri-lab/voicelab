@@ -1,0 +1,34 @@
+{
+  "metadata_repositories": [
+    "quichequill/RVC-V2_Models",
+    "kellermp4/RVC-Models",
+    "TalkTalkAI/RVC",
+    "nerualdreming/YuE2-Studio-RVC-Voices"
+  ],
+  "evaluation_candidates": [
+    {
+      "id": "french-narrator-community",
+      "title": "French Narrator (community)",
+      "category": "Cartoons",
+      "repo": "quichequill/RVC-V2_Models",
+      "filename": "French Narrator (SpongeBob SquarePants).zip",
+      "expected_repository_license": "openrail",
+      "target": 110,
+      "evaluation_only": true,
+      "reference_url": "https://voicechange.io/voice-changer-for-french-narrator",
+      "reference_variant_note": "Same named character and series; English/French-accented narrator. Exact checkpoint and voice actor version not established."
+    },
+    {
+      "id": "gary-the-snail-community",
+      "title": "Gary the Snail (community)",
+      "category": "Cartoons",
+      "repo": "quichequill/RVC-V2_Models",
+      "filename": "Gary The Snail.zip",
+      "expected_repository_license": "openrail",
+      "target": 160,
+      "evaluation_only": true,
+      "reference_url": "https://voicechange.io/voice-changer-for-gary-the-snail",
+      "reference_variant_note": "Same named character and series; exact checkpoint and speech-to-meow behavior not established."
+    }
+  ]
+}
