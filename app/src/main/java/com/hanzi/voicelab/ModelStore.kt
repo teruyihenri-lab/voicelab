@@ -27,17 +27,39 @@ object ModelStore {
         if(strength>0.0&&plan.segments.any{it.voicePackId!=null||it.character==CharacterVoice.VENOM_RVC}){add("contentvec");add("rmvpe")}
         if(strength>0.0&&plan.segments.any{it.voicePackId==null&&it.character==CharacterVoice.VENOM_RVC})add("venom")
     }
+    private fun readLinks(input:InputStream):Map<String,Download>{
+        val raw=input.use{src->val out=java.io.ByteArrayOutputStream();val b=ByteArray(4096);while(true){val n=src.read(b);if(n<0)break;require(out.size()+n<=32768){"Component link file too large"};out.write(b,0,n)};out.toByteArray()}
+        val text=Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(raw)).toString()
+        val rows=linkedMapOf<String,Download>()
+        for(line in text.lineSequence().filter{it.isNotBlank()}){
+            val f=line.split('\t');require(f.size==3&&f[0] in (ModelComponents.ids+"engine")&&f[0] !in rows){"Invalid component link"}
+            val u=URI(f[1]);require(u.scheme=="https"&&u.host=="github.com"&&u.rawUserInfo==null&&u.port==-1&&u.rawQuery==null&&u.rawFragment==null&&u.path.matches(Regex("/teruyihenri-lab/voicelab/actions/runs/[0-9]+/artifacts/[0-9]+"))){"Untrusted download host/path"}
+            rows[f[0]]=Download(f[1],Instant.parse(f[2]))
+        }
+        require(rows.isNotEmpty())
+        return rows
+    }
+    private fun linkStore(context:Context)=android.util.AtomicFile(File(context.filesDir,"component-links.tsv"))
     fun downloads(context:Context):Map<String,Download>{
         val rows=linkedMapOf<String,Download>()
         for(name in listOf("component-downloads.tsv","engine-download.tsv")){
-            val lines=runCatching{context.assets.open(name).bufferedReader().use{it.readLines()}}.getOrDefault(emptyList())
-            for(line in lines.filter{it.isNotBlank()}){
-                val f=line.split('\t');require(f.size==3&&f[0] in ModelComponents.ids+"engine"&&f[0] !in rows)
-                val u=URI(f[1]);require(u.scheme=="https"&&u.host=="github.com"&&u.rawUserInfo==null&&u.port==-1&&u.rawQuery==null&&u.rawFragment==null&&u.path.matches(Regex("/teruyihenri-lab/voicelab/actions/runs/[0-9]+/artifacts/[0-9]+")))
-                rows[f[0]]=Download(f[1],Instant.parse(f[2]))
-            }
+            val builtIn=runCatching{context.assets.open(name).use{readLinks(it)}}.getOrDefault(emptyMap())
+            rows.putAll(builtIn)
         }
+        val refresh=runCatching{linkStore(context).openRead().use{readLinks(it)}}.getOrDefault(emptyMap())
+        for((id,link) in refresh) if(id!="engine" && (rows[id]==null || link.expiry>rows.getValue(id).expiry))rows[id]=link
         return rows
+    }
+    /** Data URLs only; refreshed links never modify the pinned component manifest or engine signer. */
+    fun refreshLinks(context:Context,input:InputStream){
+        val fresh=readLinks(input);require("engine" !in fresh){"Engine updates must come from the original signed build"}
+        require(fresh.values.all{it.available()}){"Expired component links"}
+        val store=linkStore(context);val merged=downloads(context).filterKeys{it!="engine"}.toMutableMap()
+        for((id,link) in fresh)if(merged[id]==null||link.expiry>merged.getValue(id).expiry)merged[id]=link
+        val out=store.startWrite()
+        try{
+            out.write(merged.entries.joinToString("\n"){"${it.key}\t${it.value.url}\t${it.value.expiry}"}.plus("\n").toByteArray(Charsets.UTF_8));store.finishWrite(out)
+        }catch(t:Throwable){store.failWrite(out);throw t}
     }
     /** Build-time synthetic speech only, no TTS model prerequisite for testing imported RVC packs. */
     fun rvcTest(context:Context):MonoAudio{

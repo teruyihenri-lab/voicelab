@@ -241,7 +241,7 @@ class MainActivity:Activity(){
                 "${ModelStore.titles[id]} · ${"%.1f".format(java.util.Locale.US,manifest.size(id)/1e6)} MB · $state"
             }
         }
-        AlertDialog.Builder(this).setTitle("Komponentët offline").setItems(labels.toTypedArray()){_,n->showComponent(ids[n])}.setNegativeButton("Mbyll",null).show()
+        AlertDialog.Builder(this).setTitle("Komponentët offline").setItems(labels.toTypedArray()){_,n->showComponent(ids[n])}.setNegativeButton("Mbyll",null).setNeutralButton("Rifresko linket"){_,_->startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply{addCategory(Intent.CATEGORY_OPENABLE);type="*/*"},1404)}.show()
     }
     private fun openComponentDownload(id:String){
         val link=try{ModelStore.downloads(this)[id]}catch(t:Exception){status.text=t.message;return}
@@ -306,13 +306,14 @@ class MainActivity:Activity(){
         return true
     }
     private fun showCategories(){if(busy)return
-        val counts=VoicePacks.categories.map{cat->val base=when(cat){"Original voices"->Language.entries.sumOf{Voices.list(it).size};"Effects"->CharacterVoice.inCategory(cat).size;"Movies & TV"->1;else->0};val imported=installedPacks.count{it.category==cat};"$cat: ${base+imported} zëra/efekte lokale"}
+        val counts=VoicePacks.categories.map{cat->val base=if(!RuntimeAvailability.installed)0 else when(cat){"Original voices"->Language.entries.filter{runCatching{ModelStore.ready(this,ModelStore.languageComponent(it))}.getOrDefault(false)}.sumOf{Voices.list(it).size};"Effects"->CharacterVoice.inCategory(cat).size;"Movies & TV"->if(runCatching{ModelStore.ready(this,"venom")&&ModelStore.ready(this,"contentvec")&&ModelStore.ready(this,"rmvpe")}.getOrDefault(false))1 else 0;else->0};val imported=installedPacks.count{it.category==cat};"$cat: ${base+imported} zëra/efekte lokale"}
         val detail=if(installedPacks.isEmpty())"Pa paketa të importuara." else installedPacks.joinToString("\n\n"){"${it.title} · ${it.category}\n${it.source}\n${it.license}"}
         AlertDialog.Builder(this).setTitle("Biblioteka offline").setMessage(counts.joinToString("\n")+"\n\n$detail\n\nKategoritë pa modele nuk janë të aktivizuara.").setPositiveButton("OK",null).show()
     }
     private fun choosePacks(){if(busy||!checkComponents(setOf("contentvec","rmvpe")))return;AlertDialog.Builder(this).setTitle("Import lokal").setMessage("Importo vetëm modele ONNX nga burime të besueshme, me leje përdorimi. Çdo paketë kontrollohet dhe testohet me zë real lokal para aktivizimit. Shkarko vetëm paketën që do përmes bibliotekës; gjenerimi dhe testi janë lokalë.").setNegativeButton("Anulo",null).setPositiveButton("Vazhdo"){_,_->startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply{addCategory(Intent.CATEGORY_OPENABLE);type="*/*";putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true)},1401)}.show()}
     @Deprecated("Storage Access Framework result")
     override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){super.onActivityResult(requestCode,resultCode,data)
+        if(requestCode==1404){if(resultCode==RESULT_OK&&!busy)data?.data?.let{uri->runCatching{contentResolver.openInputStream(uri).use{ModelStore.refreshLinks(this,requireNotNull(it))}}.onSuccess{status.text="Lidhjet u përditësuan."}.onFailure{status.text="Gabim: ${it.message}"}};return}
         if(requestCode==1403){val id=pendingComponent;pendingComponent=null;if(resultCode==RESULT_OK&&!busy&&id!=null)data?.data?.let{installComponent(id,it)};return}
         if(requestCode==1402){if(resultCode==RESULT_OK&&!busy)data?.data?.let{importCatalogue(it)};return}
         if(requestCode!=1401||resultCode!=RESULT_OK||data==null||busy)return
