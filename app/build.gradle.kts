@@ -13,7 +13,7 @@ android {
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
     androidResources { noCompress += listOf("onnx", "bin") }
-    packaging { jniLibs { useLegacyPackaging = false } }
+    packaging { jniLibs { useLegacyPackaging = false; excludes += setOf("lib/x86/**", "lib/x86_64/**", "lib/armeabi-v7a/**") } }
     buildTypes { release { isMinifyEnabled = false } }
 }
 dependencies {

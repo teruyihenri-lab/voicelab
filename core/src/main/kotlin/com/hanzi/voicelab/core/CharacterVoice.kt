@@ -5,11 +5,76 @@ import kotlin.math.*
 
 /** Independent local character processing; not code or weights from VoiceChange.io.
  * VENOM_DSP is deliberately named as an approximation, not a neural RVC model. */
-enum class CharacterVoice(val title:String, val description:String) {
+enum class CharacterVoice(val title:String, val description:String, val localEffect:LocalEffect?=null) {
     NONE("No character effect", "Unchanged base TTS"),
     ABYSS("Abyss-style (DSP)", "Extremely deep, dark resonance; timing retained"),
     VENOM_RVC("Venom (neural RVC)", "Community VenomMovieV8 model, offline"),
-    VENOM_DSP("Venom-style (DSP demo)", "Rough layered monster voice; not RVC")
+    VENOM_DSP("Venom-style (DSP demo)", "Rough layered monster voice; not RVC"),
+    ARCADE("Arcade (DSP)", "Independent local effect", LocalEffect.ARCADE),
+    BACKTALK("Backtalk (DSP)", "Independent local effect", LocalEffect.BACKTALK),
+    BANSHEE("Banshee (DSP)", "Independent local effect", LocalEffect.BANSHEE),
+    BLEEP("Bleep (DSP)", "Independent local effect", LocalEffect.BLEEP),
+    BULLHORN("Bullhorn (DSP)", "Independent local effect", LocalEffect.BULLHORN),
+    CANYON("Canyon (DSP)", "Independent local effect", LocalEffect.CANYON),
+    CATHEDRAL("Cathedral (DSP)", "Independent local effect", LocalEffect.CATHEDRAL),
+    CAVERN("Cavern (DSP)", "Independent local effect", LocalEffect.CAVERN),
+    CHIME("Chime (DSP)", "Independent local effect", LocalEffect.CHIME),
+    CIRCUIT("Circuit (DSP)", "Independent local effect", LocalEffect.CIRCUIT),
+    COCKPIT("Cockpit (DSP)", "Independent local effect", LocalEffect.COCKPIT),
+    CYBORG("Cyborg (DSP)", "Independent local effect", LocalEffect.CYBORG),
+    DREAD("Dread (DSP)", "Independent local effect", LocalEffect.DREAD),
+    DRIVE_THRU("Drive-thru (DSP)", "Independent local effect", LocalEffect.DRIVE_THRU),
+    DROID("Droid (DSP)", "Independent local effect", LocalEffect.DROID),
+    ELDER("Elder (DSP)", "Independent local effect", LocalEffect.ELDER),
+    GIANT("Giant (DSP)", "Independent local effect", LocalEffect.GIANT),
+    GLITCH("Glitch (DSP)", "Independent local effect", LocalEffect.GLITCH),
+    GLOOP("Gloop (DSP)", "Independent local effect", LocalEffect.GLOOP),
+    GRANITE("Granite (DSP)", "Independent local effect", LocalEffect.GRANITE),
+    GREMLIN("Gremlin (DSP)", "Independent local effect", LocalEffect.GREMLIN),
+    HACKER("Hacker (DSP)", "Independent local effect", LocalEffect.HACKER),
+    HALL("Hall (DSP)", "Independent local effect", LocalEffect.HALL),
+    HALLWAY("Hallway (DSP)", "Independent local effect", LocalEffect.HALLWAY),
+    HARMONY("Harmony (DSP)", "Independent local effect", LocalEffect.HARMONY),
+    INFERNO("Inferno (DSP)", "Independent local effect", LocalEffect.INFERNO),
+    LANDLINE("Landline (DSP)", "Independent local effect", LocalEffect.LANDLINE),
+    LARK("Lark (DSP)", "Independent local effect", LocalEffect.LARK),
+    LEGION("Legion (DSP)", "Independent local effect", LocalEffect.LEGION),
+    MAINFRAME("Mainframe (DSP)", "Independent local effect", LocalEffect.MAINFRAME),
+    MANTIS("Mantis (DSP)", "Independent local effect", LocalEffect.MANTIS),
+    MASKED("Masked (DSP)", "Independent local effect", LocalEffect.MASKED),
+    MONOTONE("Monotone (DSP)", "Independent local effect", LocalEffect.MONOTONE),
+    MURMUR("Murmur (DSP)", "Independent local effect", LocalEffect.MURMUR),
+    NEBULA("Nebula (DSP)", "Independent local effect", LocalEffect.NEBULA),
+    OGRE("Ogre (DSP)", "Independent local effect", LocalEffect.OGRE),
+    ORBIT("Orbit (DSP)", "Independent local effect", LocalEffect.ORBIT),
+    OVERLORD("Overlord (DSP)", "Independent local effect", LocalEffect.OVERLORD),
+    PIXIE("Pixie (DSP)", "Independent local effect", LocalEffect.PIXIE),
+    QUAVER("Quaver (DSP)", "Independent local effect", LocalEffect.QUAVER),
+    RIVET("Rivet (DSP)", "Independent local effect", LocalEffect.RIVET),
+    SHOWER("Shower (DSP)", "Independent local effect", LocalEffect.SHOWER),
+    SPRITE("Sprite (DSP)", "Independent local effect", LocalEffect.SPRITE),
+    SQUEAK("Squeak (DSP)", "Independent local effect", LocalEffect.SQUEAK),
+    STADIUM("Stadium (DSP)", "Independent local effect", LocalEffect.STADIUM),
+    STATIC("Static (DSP)", "Independent local effect", LocalEffect.STATIC),
+    TINNY("Tinny (DSP)", "Independent local effect", LocalEffect.TINNY),
+    TRIO("Trio (DSP)", "Independent local effect", LocalEffect.TRIO),
+    UNDERSEA("Undersea (DSP)", "Independent local effect", LocalEffect.UNDERSEA),
+    VINYL("Vinyl (DSP)", "Independent local effect", LocalEffect.VINYL),
+    WAH("Wah (DSP)", "Independent local effect", LocalEffect.WAH),
+    WALKIE("Walkie (DSP)", "Independent local effect", LocalEffect.WALKIE),
+    WIRELESS("Wireless (DSP)", "Independent local effect", LocalEffect.WIRELESS),
+    WOBBLE("Wobble (DSP)", "Independent local effect", LocalEffect.WOBBLE),
+    WRAITH("Wraith (DSP)", "Independent local effect", LocalEffect.WRAITH),
+    WYRM("Wyrm (DSP)", "Independent local effect", LocalEffect.WYRM),
+    XENON("Xenon (DSP)", "Independent local effect", LocalEffect.XENON),
+    ZOMBIE("Zombie (DSP)", "Independent local effect", LocalEffect.ZOMBIE),
+    ZORP("Zorp (DSP)", "Independent local effect", LocalEffect.ZORP);
+
+    val category:String get()=when(this){NONE->"Original voices";VENOM_RVC,VENOM_DSP->"Movies & TV";else->"Effects"}
+    companion object {
+        val categories=listOf("Original voices","Effects","Movies & TV")
+        fun inCategory(category:String)=entries.filter{it.category==category}
+    }
 }
 
 object CharacterVoiceEngine {
@@ -91,6 +156,7 @@ object CharacterVoiceEngine {
         val raw=ReferenceResampler.convert(input.samples,input.rate,SR)
         if(rms(raw)<1e-7)return MonoAudio(raw,SR)
         val source=norm(filter(raw,45.0,true),.13,.75)
+        profile.localEffect?.let { return MonoAudio(norm(LocalEffects.apply(source,it,strength,::pitch),.13,.88),SR) }
         val f0=estimatePitch(MonoAudio(source,SR))?:if(profile==CharacterVoice.ABYSS)115.0 else 130.0
         val target=if(profile==CharacterVoice.ABYSS)52.0 else 85.0
         val fullRatio=(target/f0).coerceIn(.25,1.0)

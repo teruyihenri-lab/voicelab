@@ -33,7 +33,7 @@ mkdir -p app/src/main/assets/models/rvc
 cp "$CACHE/contentvec.onnx" "$CACHE/rmvpe.onnx" "$ROOT/.rvc-prepared/venom.onnx" app/src/main/assets/models/rvc/
 cp evidence/venom-provenance.json app/src/main/assets/notices/
 cp docs/licenses/RVC_EXPORTER_LICENSE.txt app/src/main/assets/notices/
-cp "$CACHE/sherpa-onnx.aar" app/libs/sherpa-onnx.aar
+python3 scripts/repack-sherpa-aar.py "$CACHE/sherpa-onnx.aar" app/libs/sherpa-onnx.aar
 # Build-host numerical tables, not a Python runtime on the phone.
 python3 -m pip install --disable-pip-version-check --only-binary=:all: numpy==2.3.5 scipy==1.17.0
 python3 scripts/generate-reference-data.py
@@ -115,5 +115,5 @@ cp docs/THIRD_PARTY.md app/src/main/assets/notices/THIRD_PARTY.md
 cp docs/licenses/SONIC-LICENSE.txt app/src/main/assets/notices/SONIC-LICENSE.txt
 "$TC/llvm-readelf" -d "$OUT/libvoicemix_lame.so"
 # Avoid accidental network-dependent or model-free builds.
-gradle --no-daemon :app:assembleDebug
+gradle --no-daemon :core:test :app:assembleDebug
 python3 scripts/audit-apk.py app/build/outputs/apk/debug/app-debug.apk "$SDK" "$TC"

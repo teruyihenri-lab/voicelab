@@ -1,0 +1,34 @@
+{
+  "date": "2026-12-14",
+  "scope": "host CPU only",
+  "status": "HOST_DSP_PASS",
+  "profiles": 60,
+  "additional_recipes": 59,
+  "source_rate_hz": 24000,
+  "source_samples": 89754,
+  "checks": {
+    "distinct_sha256_outputs": 60,
+    "finite_and_bounded": 60,
+    "preserved_duration": 60,
+    "deterministic": 60,
+    "silence": 60,
+    "zero_strength_bypass": 60,
+    "half_strength_distinct": 60,
+    "synthetic_fixture": "PASS",
+    "mp3_encode_decode_duration": 60,
+    "mp3_bitrate_kbps": 192,
+    "mp3_sample_rate_hz": 48000,
+    "mp3_channels": 2,
+    "aar_filter_synthetic_fixture": "PASS"
+  },
+  "limitations": [
+    "Independent recipes; not verified equivalent to VoiceChange.io.",
+    "No listening acceptance performed.",
+    "Android UI, native runtime and APK build not yet verified.",
+    "No additional RVC weights acquired."
+  ],
+  "tested_blobs": {
+    "LocalEffects": "81c1a3d14f084bb9f874aff4bf5370d5119e03a6",
+    "CharacterVoice": "4453bd4a99044f62e98611845ed04ef6703fdc74"
+  }
+}
