@@ -32,6 +32,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Install Android command-line tools
+        uses: android-actions/setup-android@v3
       - name: Prepare Android SDK and NDK
         shell: bash
         run: |
