@@ -1,0 +1,198 @@
+name: VoiceLab independent multi-fixture voice expansion
+on:
+  workflow_dispatch:
+  push:
+    branches: [bulk-voices-v1.4]
+    paths:
+      - '.github/workflows/catalogue-expansion.yml'
+      - 'research/voice-packs/expand.py'
+      - 'research/voice-packs/expansion-sources.json'
+      - 'research/voice-packs/test_expansion.py'
+permissions:
+  contents: read
+concurrency:
+  group: voicelab-independent-expansion
+  cancel-in-progress: false
+jobs:
+  expansion:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Validate exact pinned manifest and pack structure
+        run: |
+          set -euo pipefail
+          python -m py_compile research/voice-packs/expand.py
+          python research/voice-packs/test_expansion.py
+      - uses: actions/checkout@v4
+        with:
+          repository: w-okada/voice-changer
+          ref: 7e2ce5c4800010bbc7604968bd29b802534fac05
+          path: upstream-rvc
+          persist-credentials: false
+      - name: Generate three independent local speech fixtures
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends espeak-ng ffmpeg
+          mkdir -p fixtures
+          espeak-ng -v en-us -s 150 -w fixtures/english-a.wav "The light is fading. Speak clearly, and listen to the voice in the darkness."
+          espeak-ng -v en-us+f3 -s 145 -w fixtures/english-b.wav "After the rain, we crossed the quiet bridge and found a little shop with a bright blue door."
+          espeak-ng -v sq -s 145 -w fixtures/albanian.wav "Sot është një ditë e qetë. Të gjithë dëgjojnë zërin dhe tregojnë një histori të bukur."
+          for f in fixtures/*.wav; do
+            ffmpeg -v error -y -i "$f" -ac 1 -ar 24000 -c:a pcm_s16le "${f%.wav}-pcm.wav"
+          done
+      - name: Export pinned RVC weights and test each on three speech inputs
+        id: evaluate
+        env:
+          TORCH_FORCE_WEIGHTS_ONLY_LOAD: '1'
+          OMP_NUM_THREADS: '4'
+          MKL_NUM_THREADS: '4'
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --disable-pip-version-check numpy==1.26.4 scipy==1.15.3 onnx==1.18.0 onnxruntime==1.22.1
+          python research/voice-packs/expand.py run fixtures/english-a-pcm.wav fixtures/english-b-pcm.wav fixtures/albanian-pcm.wav
+      - uses: actions/upload-artifact@v4
+        id: voice0
+        if: steps.evaluate.outcome == 'success' && hashFiles('individual-packs/monokuma-japanese-community/voice.onnx') != ''
+        with:
+          name: VoicePack-monokuma-japanese-community
+          path: individual-packs/monokuma-japanese-community/
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        id: voice1
+        if: steps.evaluate.outcome == 'success' && hashFiles('individual-packs/patrick-star-community/voice.onnx') != ''
+        with:
+          name: VoicePack-patrick-star-community
+          path: individual-packs/patrick-star-community/
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        id: voice2
+        if: steps.evaluate.outcome == 'success' && hashFiles('individual-packs/peppa-pig-community/voice.onnx') != ''
+        with:
+          name: VoicePack-peppa-pig-community
+          path: individual-packs/peppa-pig-community/
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        id: voice3
+        if: steps.evaluate.outcome == 'success' && hashFiles('individual-packs/squidward-community/voice.onnx') != ''
+        with:
+          name: VoicePack-squidward-community
+          path: individual-packs/squidward-community/
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        id: voice4
+        if: steps.evaluate.outcome == 'success' && hashFiles('individual-packs/plankton-community/voice.onnx') != ''
+        with:
+          name: VoicePack-plankton-community
+          path: individual-packs/plankton-community/
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        id: voice5
+        if: steps.evaluate.outcome == 'success' && hashFiles('individual-packs/spongebob-community/voice.onnx') != ''
+        with:
+          name: VoicePack-spongebob-community
+          path: individual-packs/spongebob-community/
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        id: voice6
+        if: steps.evaluate.outcome == 'success' && hashFiles('individual-packs/cookie-monster-community/voice.onnx') != ''
+        with:
+          name: VoicePack-cookie-monster-community
+          path: individual-packs/cookie-monster-community/
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        id: voice7
+        if: steps.evaluate.outcome == 'success' && hashFiles('individual-packs/elmo-community/voice.onnx') != ''
+        with:
+          name: VoicePack-elmo-community
+          path: individual-packs/elmo-community/
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        id: voice8
+        if: steps.evaluate.outcome == 'success' && hashFiles('individual-packs/timmy-turner-community/voice.onnx') != ''
+        with:
+          name: VoicePack-timmy-turner-community
+          path: individual-packs/timmy-turner-community/
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        id: voice9
+        if: steps.evaluate.outcome == 'success' && hashFiles('individual-packs/johnny-bravo-community/voice.onnx') != ''
+        with:
+          name: VoicePack-johnny-bravo-community
+          path: individual-packs/johnny-bravo-community/
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        id: voice10
+        if: steps.evaluate.outcome == 'success' && hashFiles('individual-packs/garfield-community/voice.onnx') != ''
+        with:
+          name: VoicePack-garfield-community
+          path: individual-packs/garfield-community/
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        id: voice11
+        if: steps.evaluate.outcome == 'success' && hashFiles('individual-packs/private-penguin-community/voice.onnx') != ''
+        with:
+          name: VoicePack-private-penguin-community
+          path: individual-packs/private-penguin-community/
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        id: voice12
+        if: steps.evaluate.outcome == 'success' && hashFiles('individual-packs/phineas-flynn-community/voice.onnx') != ''
+        with:
+          name: VoicePack-phineas-flynn-community
+          path: individual-packs/phineas-flynn-community/
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+      - name: Publish catalogue only for actual individual verified artifacts
+        run: |
+          set -euo pipefail
+          python research/voice-packs/expand.py catalogue "monokuma-japanese-community=${{ steps.voice0.outputs.artifact-id }}" "patrick-star-community=${{ steps.voice1.outputs.artifact-id }}" "peppa-pig-community=${{ steps.voice2.outputs.artifact-id }}" "squidward-community=${{ steps.voice3.outputs.artifact-id }}" "plankton-community=${{ steps.voice4.outputs.artifact-id }}" "spongebob-community=${{ steps.voice5.outputs.artifact-id }}" "cookie-monster-community=${{ steps.voice6.outputs.artifact-id }}" "elmo-community=${{ steps.voice7.outputs.artifact-id }}" "timmy-turner-community=${{ steps.voice8.outputs.artifact-id }}" "johnny-bravo-community=${{ steps.voice9.outputs.artifact-id }}" "garfield-community=${{ steps.voice10.outputs.artifact-id }}" "private-penguin-community=${{ steps.voice11.outputs.artifact-id }}" "phineas-flynn-community=${{ steps.voice12.outputs.artifact-id }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VoiceLab-Catalogue-Expansion-13-candidates
+          path: catalogue-expansion/voice-catalog.tsv
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: VoiceLab-Expansion-Audit-and-Previews
+          path: |
+            expansion-evidence/
+            verified-packs/voice-pack-audit.json
+            verified-packs/*.wav
+            fixtures/*-pcm.wav
+          retention-days: 7
+          if-no-files-found: warn
