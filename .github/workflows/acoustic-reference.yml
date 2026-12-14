@@ -1,12 +1,6 @@
 name: Acoustic research - official local VoiceChange reference
 on:
   workflow_dispatch:
-  push:
-    branches: [acoustic-parity-v1.4]
-    paths:
-      - '.github/workflows/acoustic-reference.yml'
-      - 'research/acoustic/**'
-      - 'tests/ReferenceEffects.kt'
 permissions:
   contents: read
 jobs:

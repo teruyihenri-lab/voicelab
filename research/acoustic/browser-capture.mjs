@@ -71,6 +71,7 @@ async function diagnostics(stage){
     }
   }
   await writeFile(join(dir,stage+'-buttons.json'),JSON.stringify(labels,null,2)+'\n');
+  console.log('Visible controls',stage,JSON.stringify(labels.map(l=>({name:l.aria||l.text||l.title,disabled:l.disabled}))));
   await page.screenshot({path:join(dir,stage+'.png'),fullPage:false}).catch(()=>{});
 }
 async function unique(loc){
@@ -110,6 +111,7 @@ try{
   const micAlready=await page.evaluate(()=>window.__vlTest.micReady);
   if(!micAlready){
     await click('microphone',[
+      /^Turn microphone on$/i,
       /^(?:start|turn on|enable|activate|open|tap|use|allow|try).{0,30}(?:mic|microphone)(?:\b.*)?$/i,
       /^(?:mic|microphone)(?: on| off| start| enable)?$/i,
       /^start(?: listening| voice changer| live effect)?$/i,

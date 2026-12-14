@@ -12,3 +12,7 @@ The new workflow exercises only the normal anonymous, free browser UI with a gen
 The reference comparison is diagnostic only: microphone startup latency and browser recording codecs may differ. The report never claims exact equivalence. If the public controls are not found or recording fails, the workflow reports failure and supplies diagnostic artifacts, without modifying VoiceLab or triggering another Android build.
 
 No dependency on the browser, website, desktop app or third-party API is added to the APK. This branch is research only; all voice/model approvals and device tests remain separate.
+
+## Browser run 49372064234
+
+Downloaded and inspected the actual diagnostic ZIP (artifact 16799766867). The screenshot shows Abyss selected, the microphone button with aria-label "Turn microphone on", and "Record a clip". The initial script failed because its regex did not match the observed microphone label. Added the exact selector and log the visible control names for future failures. The screenshot describes 38 live browser voices, so the browser fallback cannot be assumed to cover all 60 desktop effects. The desktop experiment is now manual-only to avoid duplicate runs. No original audio was captured in the failed run; the fix is not yet verified.
