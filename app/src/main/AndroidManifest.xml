@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- No INTERNET, microphone, contacts, or broad storage permissions. -->
+    <!-- Network is used solely for explicit model downloads. No cloud speech. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application android:allowBackup="false" android:largeHeap="true" android:label="Hanzi VoiceLab Characters" android:theme="@style/AppTheme" android:supportsRtl="true" android:usesCleartextTraffic="false" android:icon="@drawable/ic_launcher">
+        <provider android:name=".EngineInstallProvider" android:authorities="${applicationId}.engine-install" android:exported="false" android:grantUriPermissions="true"/>
         <activity android:name=".MainActivity" android:exported="true" android:configChanges="orientation|screenSize|keyboardHidden" android:windowSoftInputMode="adjustResize">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity>

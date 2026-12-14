@@ -46,7 +46,7 @@ class MainActivity:Activity(){
         sc.setOnApplyWindowInsetsListener{v,insets->if(android.os.Build.VERSION.SDK_INT>=30){val system=insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout());v.setPadding(system.left,system.top,system.right,system.bottom)};insets}
         val header=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL}
         val mark=text("≋",34,accent,true).apply{gravity=Gravity.CENTER;background=rounded(panel,18);layoutParams=LinearLayout.LayoutParams(dp(54),dp(54))};header.addView(mark)
-        val h=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(12),0,0,0)};h.addView(text("HANZI",26,fg,true));h.addView(text("VOICE LAB  /  MODULAR 1.6",11,muted,true));header.addView(h);root.addView(header);space(root,12)
+        val h=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(12),0,0,0)};h.addView(text("HANZI",26,fg,true));h.addView(text("VOICE LAB  /  DIRECT 1.7",11,muted,true));header.addView(h);root.addView(header);space(root,12)
         root.addView(text(if(RuntimeAvailability.installed)"●  OFFLINE  •  Tekst → miks → MP3" else "●  MODULAR BASE  •  Instalo motorin",13,accent,true));componentsButton=button("Komponentët offline / Shkarko",true){showComponents()};root.addView(componentsButton);space(root,18)
         val input=card("01   WRITE TEXT","Shkruaj narracionin ose dialogun.")
         script=EditText(this).apply{setTextColor(fg);setHintTextColor(muted);hint="Narrator: The night was silent.\nAlex: Did you hear that?\nMia: It was only the wind.";textSize=16f;gravity=Gravity.TOP or Gravity.START;minLines=6;maxLines=12;inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES;setPadding(dp(14),dp(12),dp(14),dp(12));background=rounded(bg,12,stroke);filters=arrayOf(InputFilter.LengthFilter(ScriptDirector.MAX_CHARS))}
@@ -209,11 +209,11 @@ class MainActivity:Activity(){
         }
         val listing=row.listing?:return
         val available=listing.isAvailable()
-        val detail="${listing.category}\nModeli: ${"%.1f".format(java.util.Locale.US,listing.modelBytes/1000000.0)} MB\nModel komuniteti; testuar në CPU, jo provë identiteti me origjinalin.\n"+(if(available)"Shfletuesi shkarkon vetëm ZIP-in e këtij zëri. Kthehu dhe importoje. GitHub privat mund të kërkojë hyrje në llogari." else "Lidhja ka skaduar. Importo një katalog të rifreskuar.")
+        val detail="${listing.category}\nModeli: ${"%.1f".format(java.util.Locale.US,listing.modelBytes/1000000.0)} MB\nModel komuniteti; testuar në CPU, jo provë identiteti me origjinalin.\n"+(if(available)"Shkarko dhe instalo direkt brenda aplikacionit. Nuk nevojitet import manual." else "Lidhja ka skaduar. Importo një katalog të rifreskuar.")
         val builder=AlertDialog.Builder(this).setTitle(listing.title).setMessage(detail).setNegativeButton("Mbyll",null).setNeutralButton("Importo ZIP"){_,_->choosePacks()}
         if(available)builder.setPositiveButton("Shkarko"){_,_->
             if(!listing.isAvailable()){status.text="Lidhja ka skaduar; importo katalog të ri.";return@setPositiveButton}
-            try{startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse(listing.url)).addCategory(Intent.CATEGORY_BROWSABLE));status.text="Pas shkarkimit, importo ZIP-in e zërit."}catch(t:Exception){status.text="Nuk u hap shfletuesi: ${t.message?:t.javaClass.simpleName}"}
+            downloadVoice(listing)
         }else builder.setPositiveButton("Importo katalog"){_,_->chooseCatalogue()}
         builder.show()
     }
@@ -243,17 +243,142 @@ class MainActivity:Activity(){
         }
         AlertDialog.Builder(this).setTitle("Komponentët offline").setItems(labels.toTypedArray()){_,n->showComponent(ids[n])}.setNegativeButton("Mbyll",null).setNeutralButton("Rifresko linket"){_,_->startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply{addCategory(Intent.CATEGORY_OPENABLE);type="*/*"},1404)}.show()
     }
+    /** Credentials are held only for this activity session, never saved in the catalogue or logs. */
+    private var downloadAccess:String?=null
+    private fun authorizeDownloads(retry:()->Unit){
+        if(destroyed)return
+        val input=EditText(this).apply{
+            hint="github_pat_…";setSingleLine(true);inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        val dlg=AlertDialog.Builder(this).setTitle("Autorizo shkarkimet")
+            .setMessage("GitHub kërkon autorizim për paketat Actions. Përdor një fine-grained token për repository voicelab me Actions: Read. Ruhet vetëm në këtë sesion. Gjenerimi nuk përdor internet.")
+            .setView(input).setNegativeButton("Anulo",null)
+            .setNeutralButton("Krijo token"){_,_->runCatching{startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://github.com/settings/personal-access-tokens/new")))}}
+            .setPositiveButton("Vazhdo",null).create()
+        dlg.setOnShowListener{
+            dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener{
+                val value=input.text.toString().trim()
+                if(!DirectDownload.validToken(value)){input.error="Token i pavlefshëm";return@setOnClickListener}
+                downloadAccess=value;input.text.clear();dlg.dismiss();retry()
+            }
+        }
+        dlg.show()
+    }
+    private fun <T> runDownload(title:String,work:(String?,AtomicBoolean,(Int,String)->Unit)->T,done:(T)->Unit){
+        if(busy||destroyed)return
+        val credential=downloadAccess
+        stopPlayback();cancel=AtomicBoolean(false);val task=cancel
+        setBusy(true);progress.progress=0;status.text="Shkarkim: $title"
+        worker.execute{
+            try{
+                val value=work(credential,task){percent,message->runOnUiThread{if(!destroyed){progress.progress=percent.coerceIn(0,100);status.text=message}}}
+                runOnUiThread{if(!destroyed){setBusy(false);done(value)}}
+            }catch(t:DirectDownload.AuthorizationRequired){
+                runOnUiThread{if(!destroyed){setBusy(false);downloadAccess=null;status.text="GitHub kërkon autorizim.";if(!task.get())authorizeDownloads{runDownload(title,work,done)}}}
+            }catch(t:Throwable){
+                val detail=if(task.get())"Shkarkimi u anulua." else when(t){
+                    is DirectDownload.DownloadFailed->t.message?:"Shkarkimi dështoi."
+                    is java.io.IOException->"Lidhja ose skedari dështoi. Provo përsëri."
+                    is IllegalArgumentException,is IllegalStateException->t.message?.take(240)?:"Verifikimi dështoi."
+                    else->"Shkarkimi/instalimi dështoi: ${t.javaClass.simpleName}"
+                }
+                runOnUiThread{if(!destroyed){setBusy(false);status.text=detail;AlertDialog.Builder(this).setTitle("Shkarkimi nuk përfundoi").setMessage(detail).setPositiveButton("OK",null).show()}}
+            }
+        }
+    }
+    private fun downloadProgress(name:String,update:(Int,String)->Unit):(Long,Long)->Unit={n,total->
+        val percent=if(total>0)(n*80/total).toInt().coerceIn(0,80) else 0
+        update(percent,"Shkarkim · $name · ${"%.1f".format(java.util.Locale.US,n/1e6)} MB"+if(total>0)" / ${"%.1f".format(java.util.Locale.US,total/1e6)} MB" else "")
+    }
+    private fun downloadOneComponent(id:String,credential:String?,task:AtomicBoolean,update:(Int,String)->Unit):File{
+        val ctx=applicationContext
+        val m=ModelStore.manifest(ctx);val root=ModelStore.root(ctx)
+        if(ModelComponents.ready(root,m,id))return ModelComponents.requireInstalled(root,m,id)
+        val link=requireNotNull(ModelStore.downloads(ctx)[id]){"Lidhja mungon: $id"}
+        require(link.available()){"Lidhja ka skaduar; rifresko katalogun."}
+        val name=ModelStore.titles[id]?:id
+        fun active(){check(!task.get()){"U anulua."}}
+        return DirectDownload.read(link.url,credential,m.size(id)+16L*1024*1024,::active,downloadProgress(name,update)){input->
+            ModelComponents.install(input,root,m,id,::active){n,total->
+                if(n==total||n%20==0)update(80+20*n/total,"SHA-256 · $name · $n/$total")
+            }
+        }
+    }
+    private fun downloadVoice(listing:VoiceListing){
+        if(busy)return
+        if(!listing.isAvailable()){status.text="Lidhja ka skaduar; rifresko katalogun.";return}
+        if(!RuntimeAvailability.installed){showComponent("engine");return}
+        val dependencies=listOf("contentvec","rmvpe")
+        val missing=try{dependencies.filterNot{ModelStore.ready(this,it)}}catch(t:Exception){status.text="Katalogu i komponentëve nuk lexohet.";return}
+        fun begin(){
+            runDownload(listing.title,{credential,task,update->
+                fun active(){check(!task.get()){"U anulua."}}
+                for(id in dependencies){active();downloadOneComponent(id,credential,task,update)}
+                val ctx=applicationContext
+                val sample=ModelStore.rvcTest(ctx)
+                val content=File(ModelStore.ensureFolder(ctx,"contentvec",task){update(0,it)},"contentvec.onnx")
+                val pitch=File(ModelStore.ensureFolder(ctx,"rmvpe",task){update(0,it)},"rmvpe.onnx")
+                DirectDownload.read(listing.url,credential,listing.modelBytes+16L*1024*1024,::active,downloadProgress(listing.title,update)){input->
+                    VoicePacks.install(input,File(filesDir,"voice-packs"),::active){pack->
+                        require(pack.id==listing.id){"Paketa nuk është zëri i zgjedhur."}
+                        VoiceCatalogue.verify(pack,listOf(listing))
+                        update(92,"Test real i zërit në pajisje…")
+                        RvcVoiceConverter(content,pitch,task,pack.model,pack.sampleRate,pack.targetPitchHz,pack.speakerId).use{converter->
+                            val y=converter.convert(sample,1.0);require(y.rate==pack.sampleRate&&y.samples.isNotEmpty()&&y.samples.all{it.isFinite()})
+                            require(y.samples.any{kotlin.math.abs(it)>.01f}){"Silent model output"}
+                        }
+                    }
+                }
+            }){pack->
+                installedPacks=VoicePacks.installed(File(filesDir,"voice-packs"))
+                useLibraryChoice(VoiceChoice(CharacterVoice.NONE,pack))
+                status.text="Instaluar dhe testuar: ${pack.title}"
+            }
+        }
+        if(missing.isEmpty())begin() else{
+            val m=ModelStore.manifest(this);val bytes=missing.sumOf{m.size(it)}+listing.modelBytes
+            AlertDialog.Builder(this).setTitle("Shkarko komponentët e nevojshëm").setMessage(missing.joinToString(", "){ModelStore.titles[it]?:it}+"\nBashkë me zërin: rreth ${"%.1f".format(java.util.Locale.US,bytes/1e6)} MB. Instalohen automatikisht.")
+                .setNegativeButton("Anulo",null).setPositiveButton("Shkarko të nevojshmet"){_,_->begin()}.show()
+        }
+    }
+    private fun launchEngineInstaller(){
+        val file=EngineInstaller.readyFile(this)
+        if(!file.isFile){status.text="Paketa e motorit mungon.";return}
+        if(!packageManager.canRequestPackageInstalls()){
+            status.text="Lejo instalimin nga ky aplikacion në Android."
+            try{startActivityForResult(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,android.net.Uri.parse("package:$packageName")),1405)}
+            catch(t:Exception){status.text="Leja e instalimit nuk u hap."}
+            return
+        }
+        val uri=EngineInstaller.uri(this)
+        try{
+            startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply{clipData=android.content.ClipData.newRawUri("VoiceLab Engine",uri)})
+            status.text="Konfirmo përditësimin në Android."
+        }catch(t:Exception){status.text="Android nuk hapi instaluesin."}
+    }
     private fun openComponentDownload(id:String){
-        val link=try{ModelStore.downloads(this)[id]}catch(t:Exception){status.text=t.message;return}
+        if(busy)return
+        val link=try{ModelStore.downloads(this)[id]}catch(t:Exception){status.text="Katalogu nuk lexohet.";return}
         if(link==null||!link.available()){status.text="Lidhja e paketës mungon ose ka skaduar.";return}
-        try{startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse(link.url)).addCategory(Intent.CATEGORY_BROWSABLE))}
-        catch(t:Exception){status.text="Nuk u hap shfletuesi: ${t.message}"}
+        if(id=="engine"){
+            if(RuntimeAvailability.installed)return
+            runDownload("Motori offline",{credential,task,update->
+                fun active(){check(!task.get()){"U anulua."}}
+                val expected=EngineInstaller.expectedBytes(applicationContext)
+                DirectDownload.read(link.url,credential,expected+2L*1024*1024,::active,downloadProgress("Motori offline",update)){input->
+                    EngineInstaller.prepare(applicationContext,input,::active)
+                }
+            }){launchEngineInstaller()}
+        }else runDownload(ModelStore.titles[id]?:id,{credential,task,update->
+            downloadOneComponent(id,credential,task,update)
+        }){status.text="Instaluar: ${ModelStore.titles[id]}";invalidatePlan()}
     }
     private fun showComponent(id:String){
         if(busy)return
         if(id=="engine"){
             if(RuntimeAvailability.installed){AlertDialog.Builder(this).setTitle("Motori offline").setMessage("Instaluar. Modelet zanore mbeten paketa të ndara.").setPositiveButton("OK",null).show();return}
-            AlertDialog.Builder(this).setTitle("Instalo motorin offline").setMessage("Shkarko ZIP-in e motorit, nxirr APK-në dhe instaloje si përditësim të këtij aplikacioni. Mos çinstalo bazën. Të dyja APK-të duhet të jenë nga i njëjti build i nënshkruar. Asnjë model nuk përfshihet në motor.").setNegativeButton("Anulo",null).setPositiveButton("Shkarko"){_,_->openComponentDownload("engine")}.show()
+            AlertDialog.Builder(this).setTitle("Instalo motorin offline").setMessage("Shkarko motorin direkt këtu. Aplikacioni verifikon SHA-256 dhe nënshkrimin, pastaj Android kërkon konfirmimin e instalimit. Mos çinstalo bazën.").setNegativeButton("Anulo",null).setPositiveButton("Shkarko"){_,_->openComponentDownload("engine")}.show()
             return
         }
         val manifest=ModelStore.manifest(this);val rootDir=ModelStore.root(this);val exists=File(rootDir,id).exists()
@@ -310,9 +435,10 @@ class MainActivity:Activity(){
         val detail=if(installedPacks.isEmpty())"Pa paketa të importuara." else installedPacks.joinToString("\n\n"){"${it.title} · ${it.category}\n${it.source}\n${it.license}"}
         AlertDialog.Builder(this).setTitle("Biblioteka offline").setMessage(counts.joinToString("\n")+"\n\n$detail\n\nKategoritë pa modele nuk janë të aktivizuara.").setPositiveButton("OK",null).show()
     }
-    private fun choosePacks(){if(busy||!checkComponents(setOf("contentvec","rmvpe")))return;AlertDialog.Builder(this).setTitle("Import lokal").setMessage("Importo vetëm modele ONNX nga burime të besueshme, me leje përdorimi. Çdo paketë kontrollohet dhe testohet me zë real lokal para aktivizimit. Shkarko vetëm paketën që do përmes bibliotekës; gjenerimi dhe testi janë lokalë.").setNegativeButton("Anulo",null).setPositiveButton("Vazhdo"){_,_->startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply{addCategory(Intent.CATEGORY_OPENABLE);type="*/*";putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true)},1401)}.show()}
+    private fun choosePacks(){if(busy||!checkComponents(setOf("contentvec","rmvpe")))return;AlertDialog.Builder(this).setTitle("Import lokal").setMessage("Importo vetëm modele ONNX nga burime të besueshme, me leje përdorimi. Çdo paketë kontrollohet dhe testohet me zë real lokal para aktivizimit. Importi manual mbetet alternativë. Shkarkimi direkt bëhet nga biblioteka; gjenerimi dhe testi janë lokalë.").setNegativeButton("Anulo",null).setPositiveButton("Vazhdo"){_,_->startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply{addCategory(Intent.CATEGORY_OPENABLE);type="*/*";putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true)},1401)}.show()}
     @Deprecated("Storage Access Framework result")
     override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){super.onActivityResult(requestCode,resultCode,data)
+        if(requestCode==1405){if(!busy&&packageManager.canRequestPackageInstalls())launchEngineInstaller();return}
         if(requestCode==1404){if(resultCode==RESULT_OK&&!busy)data?.data?.let{uri->runCatching{contentResolver.openInputStream(uri).use{ModelStore.refreshLinks(this,requireNotNull(it))}}.onSuccess{status.text="Lidhjet u përditësuan."}.onFailure{status.text="Gabim: ${it.message}"}};return}
         if(requestCode==1403){val id=pendingComponent;pendingComponent=null;if(resultCode==RESULT_OK&&!busy&&id!=null)data?.data?.let{installComponent(id,it)};return}
         if(requestCode==1402){if(resultCode==RESULT_OK&&!busy)data?.data?.let{importCatalogue(it)};return}
@@ -375,5 +501,5 @@ class MainActivity:Activity(){
     private fun saveResult(){val file=result?.file?:return;if(busy)return;setBusy(true);cancelBtn.visibility=View.GONE;status.text="Po ruaj MP3…";worker.execute{var uri:android.net.Uri?=null;try{val values=ContentValues().apply{put(MediaStore.Audio.Media.DISPLAY_NAME,file.name);put(MediaStore.Audio.Media.MIME_TYPE,"audio/mpeg");put(MediaStore.Audio.Media.RELATIVE_PATH,"Music/HanziVoiceLab");put(MediaStore.Audio.Media.IS_PENDING,1)};uri=contentResolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,values)?:error("Storage unavailable");contentResolver.openOutputStream(uri,"w").use{out->requireNotNull(out);file.inputStream().use{it.copyTo(out)}};contentResolver.update(uri,ContentValues().apply{put(MediaStore.Audio.Media.IS_PENDING,0)},null,null);runOnUiThread{if(!destroyed){setBusy(false);status.text="Ruajtur te Music/HanziVoiceLab"}}}catch(t:Throwable){uri?.let{contentResolver.delete(it,null,null)};runOnUiThread{if(!destroyed){setBusy(false);status.text="Ruajtja dështoi: ${t.message}"}}}}}
     private fun refreshLibrary(){exports.removeAllViews();val files=File(filesDir,"exports").listFiles()?.filter{it.isFile&&it.extension=="mp3"&&!it.name.startsWith('.') }?.sortedByDescending{it.lastModified()}?:emptyList();if(files.isEmpty())exports.addView(text("Nuk ka ende audio.",13,muted));files.take(25).forEach{f->exports.addView(button("♪  ${f.name}   ·   ${f.length()/1024} KB",false){if(!busy){stopPlayback();result=RenderResult(f,0.0,0,0,0);play.isEnabled=true;save.isEnabled=true;status.text="Zgjedhur: ${f.name}";togglePlayback()}})}}
     override fun onSaveInstanceState(outState:Bundle){super.onSaveInstanceState(outState);outState.putString("script",script.text.toString());outState.putInt("language",lang.selectedItemPosition);outState.putString("pendingComponent",pendingComponent)}
-    override fun onDestroy(){destroyed=true;cancel.set(true);stopPlayback();worker.shutdown();super.onDestroy()}
+    override fun onDestroy(){downloadAccess=null;destroyed=true;cancel.set(true);stopPlayback();worker.shutdown();super.onDestroy()}
 }

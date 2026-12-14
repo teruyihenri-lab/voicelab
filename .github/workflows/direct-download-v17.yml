@@ -1,0 +1,127 @@
+name: VoiceLab 1.7 direct in-app downloads
+on:
+  workflow_dispatch:
+  push:
+    branches: [direct-download-v1.7]
+    paths:
+      - '.github/workflows/direct-download-v17.yml'
+      - 'app/**'
+      - 'core/**'
+      - 'scripts/audit-direct-apk.py'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: voicelab-direct-v17
+  cancel-in-progress: false
+jobs:
+  direct_apks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49387569748
+          name: VoiceLab-1.6-Component-Metadata
+          path: .component-meta
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49387569748
+          name: VoiceLab-1.6-Verified-Native-Input
+          path: .runtime-input
+      - name: Check anonymous API response without exposing redirects or credentials
+        run: |
+          set -euo pipefail
+          code="$(curl --silent --show-error --max-time 30 --output /dev/null --write-out '%{http_code}' 'https://api.github.com/repos/teruyihenri-lab/voicelab/actions/artifacts/16807562314/zip')"
+          echo "Anonymous artifact download HTTP status: $code"
+      - name: Test direct HTTPS transport and actual authenticated component installation
+        env:
+          VOICELAB_DOWNLOAD_TEST_TOKEN: ${{ github.token }}
+          VOICELAB_COMPONENT_META: ${{ github.workspace }}/.component-meta
+        run: |
+          set -euo pipefail
+          gradle --no-daemon :core:test
+          python - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          path=Path('core/build/test-results/test/TEST-com.hanzi.voicelab.core.DirectDownloadTest.xml')
+          root=ET.parse(path).getroot()
+          assert int(root.attrib['failures'])==0 and int(root.attrib['errors'])==0
+          assert 'REAL AUTHORIZED DIRECT DOWNLOAD + SHA256 VERIFIED COMPONENT PASS' in path.read_text()
+          print('VERIFIED: real HTTPS artifact download and component installation')
+          PY
+      - name: Prepare unchanged model-free native engine
+        run: |
+          set -euo pipefail
+          mkdir -p app/src/main/assets
+          cp .component-meta/components.sha256 .component-meta/component-downloads.tsv .component-meta/voice-catalog.tsv app/src/main/assets/
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends espeak-ng ffmpeg
+          bash scripts/prepare-modular-runtime.sh
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          MANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$MANAGER" ]]; then MANAGER="$(find "$SDK/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"; fi
+          (set +o pipefail; yes | "$MANAGER" --sdk_root="$SDK" --licenses)
+          "$MANAGER" --sdk_root="$SDK" 'platforms;android-35' 'build-tools;35.0.0'
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+      - name: Build and verify direct-download engine
+        run: |
+          set -euo pipefail
+          gradle --no-daemon :app:assembleEngineDebug
+          python scripts/audit-direct-apk.py engine app/build/outputs/apk/engine/debug/app-engine-debug.apk "$ANDROID_SDK_ROOT" .component-meta/components.sha256 .runtime-input/native.sha256
+          mkdir -p engine-delivery
+          mv app/build/outputs/apk/engine/debug/app-engine-debug.apk engine-delivery/Hanzi-VoiceLab-1.7-Engine-arm64.apk
+      - uses: actions/upload-artifact@v4
+        id: engine
+        with:
+          name: Hanzi-VoiceLab-1.7-Direct-Engine-ARM64
+          path: engine-delivery/Hanzi-VoiceLab-1.7-Engine-arm64.apk
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+      - name: Build lightweight base with exact signed engine identity
+        run: |
+          set -euo pipefail
+          python scripts/modular-metadata.py engine app/src/main/assets/engine-download.tsv "${{ steps.engine.outputs.artifact-id }}"
+          python - <<'PY'
+          from pathlib import Path
+          import json
+          report=json.loads(Path('modular-audit/engine.json').read_text())
+          Path('app/src/main/assets/engine-package.sha256').write_text(report['sha256']+'\t'+str(report['bytes'])+'\n')
+          PY
+          gradle --no-daemon :app:assembleShellDebug
+          python scripts/audit-direct-apk.py shell app/build/outputs/apk/shell/debug/app-shell-debug.apk "$ANDROID_SDK_ROOT" .component-meta/components.sha256 .runtime-input/native.sha256
+          mkdir -p shell-delivery
+          mv app/build/outputs/apk/shell/debug/app-shell-debug.apk shell-delivery/Hanzi-VoiceLab-1.7-Base.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hanzi-VoiceLab-1.7-Direct-Base
+          path: shell-delivery/Hanzi-VoiceLab-1.7-Base.apk
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: VoiceLab-1.7-Direct-Download-Audit
+          path: |
+            modular-audit/
+            core/build/test-results/test/TEST-com.hanzi.voicelab.core.DirectDownloadTest.xml
+          retention-days: 7
+          if-no-files-found: warn

@@ -4,7 +4,6 @@ import android.content.Context
 import com.hanzi.voicelab.core.*
 import java.io.File
 import java.io.InputStream
-import java.net.URI
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.time.Instant
@@ -33,7 +32,7 @@ object ModelStore {
         val rows=linkedMapOf<String,Download>()
         for(line in text.lineSequence().filter{it.isNotBlank()}){
             val f=line.split('\t');require(f.size==3&&f[0] in (ModelComponents.ids+"engine")&&f[0] !in rows){"Invalid component link"}
-            val u=URI(f[1]);require(u.scheme=="https"&&u.host=="github.com"&&u.rawUserInfo==null&&u.port==-1&&u.rawQuery==null&&u.rawFragment==null&&u.path.matches(Regex("/teruyihenri-lab/voicelab/actions/runs/[0-9]+/artifacts/[0-9]+"))){"Untrusted download host/path"}
+            DirectDownload.endpoint(f[1])
             rows[f[0]]=Download(f[1],Instant.parse(f[2]))
         }
         require(rows.isNotEmpty())

@@ -3,15 +3,15 @@ android {
     namespace = "com.hanzi.voicelab"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.hanzi.voicelab.modular"
+        applicationId = "com.hanzi.voicelab.direct"
         minSdk = 29
         targetSdk = 35
         ndk { abiFilters += "arm64-v8a" }
     }
     flavorDimensions += "runtime"
     productFlavors {
-        create("shell") { dimension = "runtime"; versionCode = 7; versionName = "1.6.0-base" }
-        create("engine") { dimension = "runtime"; versionCode = 8; versionName = "1.6.0-engine" }
+        create("shell") { dimension = "runtime"; versionCode = 9; versionName = "1.7.0-base-direct" }
+        create("engine") { dimension = "runtime"; versionCode = 10; versionName = "1.7.0-engine-direct" }
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
