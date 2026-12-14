@@ -90,7 +90,20 @@ class MainActivity:Activity(){
     private fun field(parent:LinearLayout,title:String,view:View){parent.addView(text(title,12,muted,true));space(parent,4);parent.addView(view,LinearLayout.LayoutParams(-1,-2));space(parent,10)}
     private fun slider(name:String,min:Int,max:Int,initial:Int,suffix:String){val label=text("$name   $initial$suffix",13,fg,true);custom.addView(label);val s=SeekBar(this).apply{this.max=max-min;progress=initial-min;tag=min;setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{override fun onProgressChanged(sb:SeekBar?,p:Int,fromUser:Boolean){label.text="$name   ${p+min}$suffix"};override fun onStartTrackingTouch(sb:SeekBar?){};override fun onStopTrackingTouch(sb:SeekBar?){} })};settings[name]=s;custom.addView(s)}
     private fun language()=Language.entries[lang.selectedItemPosition.coerceIn(0,Language.entries.lastIndex)]
-    private fun controls():MixControls {fun value(name:String)=settings.getValue(name).let{it.progress+(it.tag as Int)}.toDouble();return MixControls(value("Intensity")/100,value("Bass")/100,value("Reverb / space")/100,value("Music")/100,(value("Speed")/100).toFloat(),value("Pitch"))}
+    private fun controls(): MixControls {
+        fun value(name: String): Double {
+            val slider = settings.getValue(name)
+            return (slider.progress + (slider.tag as Int)).toDouble()
+        }
+        return MixControls(
+            value("Intensity") / 100.0,
+            value("Bass") / 100.0,
+            value("Reverb / space") / 100.0,
+            value("Music") / 100.0,
+            (value("Speed") / 100.0).toFloat(),
+            value("Pitch")
+        )
+    }
     private fun invalidatePlan(){plan=null;if(::planText.isInitialized)planText.text="Analizo tekstin ose gjenero drejtpërdrejt."}
     private fun makePlan():ScriptPlan=ScriptDirector.analyse(script.text.toString(),language(),auto.isChecked,Presets.all[preset.selectedItemPosition.coerceAtLeast(0)].id,Voices.list(language())[voice.selectedItemPosition.coerceIn(0,Voices.list(language()).lastIndex)].sid)
     private fun showPlan(){if(busy)return;try{plan=makePlan();displayPlan()}catch(e:Exception){status.text=e.message;Toast.makeText(this,e.message,Toast.LENGTH_LONG).show()}}
