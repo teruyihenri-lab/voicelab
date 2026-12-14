@@ -15,13 +15,13 @@ android {
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
-    packaging { jniLibs { useLegacyPackaging = false; excludes += setOf("lib/x86/**", "lib/x86_64/**", "lib/armeabi-v7a/**") } }
+    packaging { jniLibs { useLegacyPackaging = false; keepDebugSymbols += "**/*.so"; excludes += setOf("lib/x86/**", "lib/x86_64/**", "lib/armeabi-v7a/**") } }
     buildTypes { release { isMinifyEnabled = false } }
 }
 dependencies {
     implementation(project(":core"))
     add("engineImplementation", files("libs/sherpa-onnx.aar"))
-    add("engineImplementation", "com.microsoft.onnxruntime:onnxruntime-android:1.27.0")
+    add("engineImplementation", files("libs/onnxruntime-android.aar"))
 }
 tasks.named("preBuild") {
     doFirst {
@@ -30,6 +30,6 @@ tasks.named("preBuild") {
 }
 tasks.matching { it.name.startsWith("preEngine") && it.name.endsWith("Build") }.configureEach {
     doFirst {
-        listOf("libs/sherpa-onnx.aar","src/engine/jniLibs/arm64-v8a/libvoicemix_lame.so","src/engine/jniLibs/arm64-v8a/libmp3lame.so","src/engine/assets/validation/rvc-test.pcm").forEach { check(file(it).isFile) {"Missing engine dependency: $it"} }
+        listOf("libs/sherpa-onnx.aar","libs/onnxruntime-android.aar","src/engine/jniLibs/arm64-v8a/libvoicemix_lame.so","src/engine/jniLibs/arm64-v8a/libmp3lame.so","src/engine/assets/validation/rvc-test.pcm").forEach { check(file(it).isFile) {"Missing engine dependency: $it"} }
     }
 }

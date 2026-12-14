@@ -37,6 +37,7 @@ class MainActivity:Activity(){
     private var plan:ScriptPlan?=null;private var result:RenderResult?=null;private var player:MediaPlayer?=null
     private val kbps=listOf(128,192,256,320);private val outroSeconds=listOf(0,3,6)
     override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState)
+        pendingComponent=savedInstanceState?.getString("pendingComponent")?.takeIf{it in ModelComponents.ids}
         installedPacks=VoicePacks.installed(File(filesDir,"voice-packs"))
         listings=loadCatalogue()
         window.statusBarColor=bg;window.navigationBarColor=bg;window.decorView.systemUiVisibility=0
@@ -163,7 +164,7 @@ class MainActivity:Activity(){
         }
     }
     private data class LibraryRow(val title:String,val category:String,val profile:CharacterVoice?=null,val pack:VoicePack?=null,val listing:VoiceListing?=null){
-        val label:String get()=title+"  •  "+when{pack!=null->"Instaluar";profile!=null->"Në APK";listing!=null&&listing.isAvailable()->"Shkarko · ${"%.1f".format(java.util.Locale.US,listing.modelBytes/1000000.0)} MB";else->"Link i skaduar"}
+        val label:String get()=title+"  •  "+when{pack!=null->"Instaluar";profile==CharacterVoice.VENOM_RVC->"Komponent RVC";profile!=null->"Efekt lokal";listing!=null&&listing.isAvailable()->"Shkarko · ${"%.1f".format(java.util.Locale.US,listing.modelBytes/1000000.0)} MB";else->"Link i skaduar"}
     }
     private fun libraryRows():List<LibraryRow>{
         val builtIn=CharacterVoice.entries.filter{it!=CharacterVoice.NONE}.map{LibraryRow(it.title,it.category,profile=it)}
@@ -372,6 +373,6 @@ class MainActivity:Activity(){
     private fun stopPlayback(){player?.release();player=null;if(::play.isInitialized)play.text="▶  Dëgjo"}
     private fun saveResult(){val file=result?.file?:return;if(busy)return;setBusy(true);cancelBtn.visibility=View.GONE;status.text="Po ruaj MP3…";worker.execute{var uri:android.net.Uri?=null;try{val values=ContentValues().apply{put(MediaStore.Audio.Media.DISPLAY_NAME,file.name);put(MediaStore.Audio.Media.MIME_TYPE,"audio/mpeg");put(MediaStore.Audio.Media.RELATIVE_PATH,"Music/HanziVoiceLab");put(MediaStore.Audio.Media.IS_PENDING,1)};uri=contentResolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,values)?:error("Storage unavailable");contentResolver.openOutputStream(uri,"w").use{out->requireNotNull(out);file.inputStream().use{it.copyTo(out)}};contentResolver.update(uri,ContentValues().apply{put(MediaStore.Audio.Media.IS_PENDING,0)},null,null);runOnUiThread{if(!destroyed){setBusy(false);status.text="Ruajtur te Music/HanziVoiceLab"}}}catch(t:Throwable){uri?.let{contentResolver.delete(it,null,null)};runOnUiThread{if(!destroyed){setBusy(false);status.text="Ruajtja dështoi: ${t.message}"}}}}}
     private fun refreshLibrary(){exports.removeAllViews();val files=File(filesDir,"exports").listFiles()?.filter{it.isFile&&it.extension=="mp3"&&!it.name.startsWith('.') }?.sortedByDescending{it.lastModified()}?:emptyList();if(files.isEmpty())exports.addView(text("Nuk ka ende audio.",13,muted));files.take(25).forEach{f->exports.addView(button("♪  ${f.name}   ·   ${f.length()/1024} KB",false){if(!busy){stopPlayback();result=RenderResult(f,0.0,0,0,0);play.isEnabled=true;save.isEnabled=true;status.text="Zgjedhur: ${f.name}";togglePlayback()}})}}
-    override fun onSaveInstanceState(outState:Bundle){super.onSaveInstanceState(outState);outState.putString("script",script.text.toString());outState.putInt("language",lang.selectedItemPosition)}
+    override fun onSaveInstanceState(outState:Bundle){super.onSaveInstanceState(outState);outState.putString("script",script.text.toString());outState.putInt("language",lang.selectedItemPosition);outState.putString("pendingComponent",pendingComponent)}
     override fun onDestroy(){destroyed=true;cancel.set(true);stopPlayback();worker.shutdown();super.onDestroy()}
 }
