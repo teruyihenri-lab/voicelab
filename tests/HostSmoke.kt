@@ -16,7 +16,7 @@ fun readWav(f:File):MonoAudio {
 }
 fun main(args:Array<String>){
     val a=readWav(File(args[0]));val b=readWav(File(args[1]));val dest=File(args[2]).apply{mkdirs()}
-    check(Presets.all.size==16&&Presets.all.map{it.id}.distinct().size==16)
+    check(Presets.all.size==17&&Presets.all.map{it.id}.distinct().size==17)
     val plan=ScriptDirector.analyse("Narrator: The night was silent.\nAlex: Did you hear that?\nMia: It was only the wind.\nAlex: There was an explosion!",Language.EN,true,"cold_intimate",17)
     check(plan.segments.size==4&&plan.voices==3&&plan.segments[1].sid==plan.segments[3].sid&&plan.segments[3].presetId=="sub_impact")
     val sq=ScriptDirector.analyse("Arti: Përshëndetje.\nBesa: Mirëmëngjes!",Language.SQ,true,"clean",0);check(sq.roles==2&&sq.voices==1)
@@ -29,5 +29,5 @@ fun main(args:Array<String>){
         w.write(AudioEngine.mix(a,Presets.get("cold_intimate")));w.gap(180);w.write(AudioEngine.mix(b,Presets.get("wide_cinematic"),MixControls(pitchSemitones=-2.0)));w.write(AudioEngine.outro(3));check(w.frames>OUTPUT_RATE*8)
     }
     for(k in listOf(128,192,256,320)){val f=if(k==256)mp3 else File(dest,"combined-$k.mp3");f.delete();NativeMp3.encode(raw,f,k);check(f.length()>1000)}
-    raw.delete();println("HOST_PASS recognition, 16 DSP presets, pitch, outro, JNI LAME 4 bitrates")
+    raw.delete();println("HOST_PASS recognition, 17 DSP presets, pitch, outro, JNI LAME 4 bitrates")
 }

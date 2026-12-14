@@ -19,13 +19,19 @@ object RenderJob {
         try{
             var frames=0L
             OfflineSpeech(context,plan.language,cancel){progress(0,it)}.use{speech->
+                val session=CinematicSession(controls)
                 PcmWriter(raw).use{writer->
                     plan.segments.forEachIndexed{i,s->active();progress(5+i*80/plan.segments.size,"Segmenti ${i+1}/${plan.segments.size} · ${s.role}")
                         val p=Presets.get(s.presetId);val voice=speech.synthesize(s.text,s.sid,(p.speed*controls.speed).coerceIn(.7f,1.3f));active()
-                        writer.write(AudioEngine.mix(voice,p,controls,83L+i));if(i<plan.segments.lastIndex)writer.gap(if(plan.segments[i+1].role==s.role)110 else 220)
+                        val secondary=s.layerSid?.let{ sid ->
+                            active(); if(sid==s.sid) voice else speech.synthesize(s.text,sid,(p.speed*controls.speed).coerceIn(.7f,1.3f))
+                        }
+                        active()
+                        val gap=if(i==plan.segments.lastIndex) 620 else if(plan.segments[i+1].role!=s.role) 300 else if(p.impact>.5) 430 else 210
+                        writer.write(session.render(voice,secondary,p,gap,s.layerSid==s.sid,finish=i==plan.segments.lastIndex&&outro==0,accent=i==0||plan.segments[i-1].presetId!=s.presetId||p.impact>.5))
                         require(writer.frames<=OUTPUT_RATE*600L){"Maksimumi 10 minuta audio për projekt."}
                     }
-                    if(outro>0){active();writer.write(AudioEngine.outro(outro,controls))};frames=writer.frames
+                    if(outro>0){active();writer.write(session.outro(outro))};frames=writer.frames
                 }
             }
             active();progress(88,"Po kodoj MP3 me LAME…");NativeMp3.encode(raw,mp3,kbps);active();progress(94,"Po dekodoj MP3 për kontroll…")

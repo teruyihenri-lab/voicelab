@@ -26,7 +26,8 @@ object Presets {
         Preset("epic","Epic Trailer","Dinamikë dramatike, impact",hp=90.0,lp=7600.0,body=3.0,presence=2.5,ratio=3.2,saturation=.14,reverb=.2,tail=1.3,impact=.65,music=.8,bassFraction=.36,targetRms=-18.0,speed=.92f),
         Preset("bright","Bright Explainer","Shpjegim i gjallë",hp=110.0,lp=10500.0,presence=3.0,ratio=2.2,speed=1.08f,targetRms=-19.0),
         Preset("dream","Dream Echo","Hapësirë dhe vonesë e butë",lp=6200.0,reverb=.32,tail=2.3,delayMs=280.0,delayWet=.17,music=.55,sideDb=-6.0,speed=.95f),
-        Preset("dialogue","Dialogue","Dialog i qartë, pa efekte të rënda",hp=100.0,presence=1.5,reverb=.025,ratio=1.7)
+        Preset("dialogue","Dialogue","Dialog i qartë, pa efekte të rënda",hp=100.0,presence=1.5,reverb=.025,ratio=1.7),
+        Preset("cinematic_director","Cinematic Director","Regji automatike e skenave, atmosferes dhe zerave",music=.85,body=1.5,reverb=.13,bassFraction=.18)
     )
     fun get(id:String):Preset = all.firstOrNull{it.id==id} ?: error("Unknown preset: $id")
 }

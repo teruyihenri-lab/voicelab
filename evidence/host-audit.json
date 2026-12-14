@@ -1,0 +1,334 @@
+{
+  "status": "HOST_TECHNICAL_PASS_ARTISTIC_UNVERIFIED",
+  "test_log": "PASS clean\nPASS cold_intimate\nPASS sub_impact\nPASS dark_authority\nPASS wide_cinematic\nPASS warm_story\nPASS broadcast\nPASS soft_intimate\nPASS telephone\nPASS retro_radio\nPASS robot\nPASS horror\nPASS epic\nPASS bright\nPASS dream\nPASS dialogue\nPASS cinematic_director\nPASS plan and role consistency, layers, deterministic output, controls, continuity, peak guard, outro\n",
+  "comparison_note": "Reference targets from first pack; test input is new am_eric speech, not the original speaker, so differences are not a controlled identical-input fidelity score. The rejected V1.0 test used am_onyx. No listening validation.",
+  "measurements": {
+    "cold_intimate": {
+      "reference_target": {
+        "bass_percent": 20.3,
+        "side_mid_db": -12.41,
+        "rms_dbfs": -22.95
+      },
+      "v11_host": {
+        "bass_percent": 12.62,
+        "side_mid_db": -11.58,
+        "rms_dbfs": -22.55
+      }
+    },
+    "sub_impact": {
+      "reference_target": {
+        "bass_percent": 82.5,
+        "side_mid_db": -12.36,
+        "rms_dbfs": -16.18
+      },
+      "v11_host": {
+        "bass_percent": 72.61,
+        "side_mid_db": -11.91,
+        "rms_dbfs": -17.15
+      }
+    },
+    "dark_authority": {
+      "reference_target": {
+        "bass_percent": 17.8,
+        "side_mid_db": -10.1,
+        "rms_dbfs": -20.99
+      },
+      "v11_host": {
+        "bass_percent": 11.6,
+        "side_mid_db": -9.36,
+        "rms_dbfs": -21.5
+      }
+    },
+    "wide_cinematic": {
+      "reference_target": {
+        "bass_percent": 31.7,
+        "side_mid_db": -7.1,
+        "rms_dbfs": -18.66
+      },
+      "v11_host": {
+        "bass_percent": 17.97,
+        "side_mid_db": -6.46,
+        "rms_dbfs": -19.58
+      }
+    }
+  },
+  "audition_f0_median_hz": {
+    "am_onyx_prior": 87.6,
+    "am_adam_prior": 118.2,
+    "am_eric": 162.6,
+    "am_fenrir": 134.4,
+    "am_puck": 115.8,
+    "am_echo": 116.3,
+    "bm_fable": 127.9,
+    "af_heart": 202.6,
+    "af_bella": 206.6,
+    "af_nicole": 155.6,
+    "bf_emma": 191.1
+  },
+  "estimated_reference_voiced_f0_medians_hz": [
+    164.4,
+    88.0,
+    176.7,
+    166.3
+  ],
+  "pitch_note": "Estimates from a contaminated center-dialogue stem; music can bias pitch tracking. Not speaker identification.",
+  "demo": {
+    "segments": 6,
+    "roles": 3,
+    "distinct_voices": 3,
+    "styles": 4,
+    "layered_segments": 5,
+    "pcm_duration": 15.12,
+    "source": "11 fresh Kokoro ONNX performances, exact Kotlin V1.1 production mixer on Linux; host LAME JNI, not Android execution. No audio from reference included.",
+    "synthesis": [
+      {
+        "scene": 1,
+        "text": "The city was still.",
+        "voice": "am_eric",
+        "duration": 1.85,
+        "rms": 0.08587592095136642
+      },
+      {
+        "scene": 2,
+        "text": "You heard nothing.",
+        "voice": "af_heart",
+        "duration": 1.75,
+        "rms": 0.06573411077260971
+      },
+      {
+        "scene": 3,
+        "text": "You heard nothing.",
+        "voice": "am_fenrir",
+        "duration": 1.625,
+        "rms": 0.10811441391706467
+      },
+      {
+        "scene": 4,
+        "text": "But something was coming.",
+        "voice": "af_heart",
+        "duration": 1.975,
+        "rms": 0.06845886260271072
+      },
+      {
+        "scene": 5,
+        "text": "But something was coming.",
+        "voice": "am_fenrir",
+        "duration": 1.85,
+        "rms": 0.10691997408866882
+      },
+      {
+        "scene": 6,
+        "text": "Then an explosion tore through the night.",
+        "voice": "am_eric",
+        "duration": 2.775,
+        "rms": 0.08708801865577698
+      },
+      {
+        "scene": 7,
+        "text": "Then an explosion tore through the night.",
+        "voice": "am_fenrir",
+        "duration": 2.525,
+        "rms": 0.10323809832334518
+      },
+      {
+        "scene": 8,
+        "text": "I will not leave you behind.",
+        "voice": "am_fenrir",
+        "duration": 2.05,
+        "rms": 0.10078047960996628
+      },
+      {
+        "scene": 9,
+        "text": "I will not leave you behind.",
+        "voice": "af_heart",
+        "duration": 2.15,
+        "rms": 0.0672188326716423
+      },
+      {
+        "scene": 10,
+        "text": "And for one moment, the whole world held its breath.",
+        "voice": "am_eric",
+        "duration": 3.375,
+        "rms": 0.08548752218484879
+      },
+      {
+        "scene": 11,
+        "text": "And for one moment, the whole world held its breath.",
+        "voice": "am_fenrir",
+        "duration": 3.375,
+        "rms": 0.10317181050777435
+      }
+    ],
+    "render_log": "Narrator cold_intimate layer=null 0.0s -> 1.685s\nVoice dark_authority layer=14 1.685s -> 2.96s\nVoice dark_authority layer=14 2.96s -> 4.615s\nNarrator sub_impact layer=14 4.615s -> 6.97s\nGuardian dark_authority layer=3 6.97s -> 8.745s\nNarrator wide_cinematic layer=14 8.745s -> 12.12s\n15.12 seconds\n"
+  },
+  "mp3_checks": [
+    {
+      "file": "bright-320.mp3",
+      "bytes": 138240,
+      "duration": 3.456,
+      "sha256": "2d840ebe400820f3735e3b1cbb3c102a1839eb80134ff1e58a0f5ba557e664bc",
+      "decode": "PASS"
+    },
+    {
+      "file": "broadcast-320.mp3",
+      "bytes": 138240,
+      "duration": 3.456,
+      "sha256": "e10b2e5eb13db6f67d43ac174bb68a737429fee21f05d6fc90ab14e81520897f",
+      "decode": "PASS"
+    },
+    {
+      "file": "cinematic_director-320.mp3",
+      "bytes": 138240,
+      "duration": 3.456,
+      "sha256": "05e0c65062bdb830a1831baad2c2c6ab1cbc29785701d23106f6776b00a8a999",
+      "decode": "PASS"
+    },
+    {
+      "file": "clean-320.mp3",
+      "bytes": 138240,
+      "duration": 3.456,
+      "sha256": "b16ba19b1815ed990390cc798d370f2f8671de8662459d51bb2510fc8cc806c1",
+      "decode": "PASS"
+    },
+    {
+      "file": "cold_intimate-320.mp3",
+      "bytes": 138240,
+      "duration": 3.456,
+      "sha256": "50bb30bada29c266fc2fe4e4e70921d5260d414ec686df1573ad844161a240a7",
+      "decode": "PASS"
+    },
+    {
+      "file": "continuity-320.mp3",
+      "bytes": 291840,
+      "duration": 7.296,
+      "sha256": "c1d14777ee79db693798c57af42b08602f57f275897e9e5a7e7b911b46770ae2",
+      "decode": "PASS"
+    },
+    {
+      "file": "dark_authority-320.mp3",
+      "bytes": 138240,
+      "duration": 3.456,
+      "sha256": "85108057837daf02b01f918c35900a20480b04de6d94a8fc1ce260ce99c10848",
+      "decode": "PASS"
+    },
+    {
+      "file": "demo-128.mp3",
+      "bytes": 242304,
+      "duration": 15.144,
+      "sha256": "6e1960fcd45005c261a8499872c92d32fb6a99e4a5aba43829da628c4fc50382",
+      "decode": "PASS"
+    },
+    {
+      "file": "demo-192.mp3",
+      "bytes": 363456,
+      "duration": 15.144,
+      "sha256": "fdd71612672219946e5490a613483c89c35895827395ed41886e76fdf1c32d00",
+      "decode": "PASS"
+    },
+    {
+      "file": "demo-256.mp3",
+      "bytes": 484608,
+      "duration": 15.144,
+      "sha256": "4c4c4148b0fd8bbc79b45e27a9c0a4f7eea96a9d7a7b21205923e482aa72cf8c",
+      "decode": "PASS"
+    },
+    {
+      "file": "demo-320.mp3",
+      "bytes": 605760,
+      "duration": 15.144,
+      "sha256": "0e4a1dc4626eec028333e81eef115445f6047c867551f42169da29f4d1812213",
+      "decode": "PASS"
+    },
+    {
+      "file": "dialogue-320.mp3",
+      "bytes": 138240,
+      "duration": 3.456,
+      "sha256": "b97830c65b37e8f81b7a65f7c6e3f3d7ca21434fdf40dc2527e75a5272601350",
+      "decode": "PASS"
+    },
+    {
+      "file": "dream-320.mp3",
+      "bytes": 138240,
+      "duration": 3.456,
+      "sha256": "fffe6a55838f99ac9d9fa709747af6d885db907d1f3890b1bc17aa326ff2a6af",
+      "decode": "PASS"
+    },
+    {
+      "file": "epic-320.mp3",
+      "bytes": 138240,
+      "duration": 3.456,
+      "sha256": "19515b4c703f6a174a4dba5eab6b3ab8321922556c82c1b5b35a4a0ed7e7eeec",
+      "decode": "PASS"
+    },
+    {
+      "file": "horror-320.mp3",
+      "bytes": 138240,
+      "duration": 3.456,
+      "sha256": "891244bedb7830ff02525aabaee5d0fcd2fe1f75ea7e8425c211f29703f2b640",
+      "decode": "PASS"
+    },
+    {
+      "file": "layered-320.mp3",
+      "bytes": 138240,
+      "duration": 3.456,
+      "sha256": "8baa6e39b8032d2799e05f4f90c2add0eda68fb5f5d41894e942e1a56dad6f1f",
+      "decode": "PASS"
+    },
+    {
+      "file": "no_layer-320.mp3",
+      "bytes": 138240,
+      "duration": 3.456,
+      "sha256": "0293dcb13afd577bc489f717c7c812b3627bfa5a1104a0e39b344da9424c0f24",
+      "decode": "PASS"
+    },
+    {
+      "file": "retro_radio-320.mp3",
+      "bytes": 138240,
+      "duration": 3.456,
+      "sha256": "625d26064031c3424e9e2b3ab68f6c3e7af43ecf2d7497ce65fe2cee6743394b",
+      "decode": "PASS"
+    },
+    {
+      "file": "robot-320.mp3",
+      "bytes": 138240,
+      "duration": 3.456,
+      "sha256": "91037b21404210e6ede7913ce9fdc9e44a02d00a77a3e62ee88082e2b04541ac",
+      "decode": "PASS"
+    },
+    {
+      "file": "soft_intimate-320.mp3",
+      "bytes": 138240,
+      "duration": 3.456,
+      "sha256": "59b6032ebcd7f499fd03b62afe2466e5f476da576be20fc13f5e869d21a8b016",
+      "decode": "PASS"
+    },
+    {
+      "file": "sub_impact-320.mp3",
+      "bytes": 138240,
+      "duration": 3.456,
+      "sha256": "48ff905c723c98419f11c6d56984c409d2a884f53a6fa289f2013d715b13dca0",
+      "decode": "PASS"
+    },
+    {
+      "file": "telephone-320.mp3",
+      "bytes": 138240,
+      "duration": 3.456,
+      "sha256": "097815750f295f85d78fc5bef6e62de98308f0189c1817e0e4354a9ce461e9b0",
+      "decode": "PASS"
+    },
+    {
+      "file": "warm_story-320.mp3",
+      "bytes": 138240,
+      "duration": 3.456,
+      "sha256": "f96e5ec8a0dd5da69bd4ee8d83b79f175f61451fd370088e572b25dd350c0c67",
+      "decode": "PASS"
+    },
+    {
+      "file": "wide_cinematic-320.mp3",
+      "bytes": 138240,
+      "duration": 3.456,
+      "sha256": "0293dcb13afd577bc489f717c7c812b3627bfa5a1104a0e39b344da9424c0f24",
+      "decode": "PASS"
+    }
+  ]
+}

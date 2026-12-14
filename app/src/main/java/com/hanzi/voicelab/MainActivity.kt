@@ -27,7 +27,7 @@ class MainActivity:Activity(){
     private val bg=Color.parseColor("#0D111B");private val panel=Color.parseColor("#171F2E");private val stroke=Color.parseColor("#29374A")
     private val fg=Color.parseColor("#F4F7FC");private val muted=Color.parseColor("#A8B5C9");private val accent=Color.parseColor("#A7F3D0")
     private lateinit var root:LinearLayout;private lateinit var script:EditText;private lateinit var lang:Spinner;private lateinit var voice:Spinner;private lateinit var preset:Spinner
-    private lateinit var auto:Switch;private lateinit var analyse:Button;private lateinit var gen:Button;private lateinit var cancelBtn:Button;private lateinit var play:Button;private lateinit var save:Button
+    private lateinit var layering:Switch;private lateinit var auto:Switch;private lateinit var analyse:Button;private lateinit var gen:Button;private lateinit var cancelBtn:Button;private lateinit var play:Button;private lateinit var save:Button
     private lateinit var planText:TextView;private lateinit var countText:TextView;private lateinit var status:TextView;private lateinit var progress:ProgressBar
     private lateinit var format:Spinner;private lateinit var outro:Spinner;private lateinit var custom:LinearLayout;private val settings=linkedMapOf<String,SeekBar>();private lateinit var exports:LinearLayout
     private val worker=Executors.newSingleThreadExecutor();private var cancel=AtomicBoolean(false);private var busy=false;private var destroyed=false
@@ -40,16 +40,18 @@ class MainActivity:Activity(){
         sc.setOnApplyWindowInsetsListener{v,insets->if(android.os.Build.VERSION.SDK_INT>=30){val system=insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout());v.setPadding(system.left,system.top,system.right,system.bottom)};insets}
         val header=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL}
         val mark=text("≋",34,accent,true).apply{gravity=Gravity.CENTER;background=rounded(panel,18);layoutParams=LinearLayout.LayoutParams(dp(54),dp(54))};header.addView(mark)
-        val h=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(12),0,0,0)};h.addView(text("HANZI",26,fg,true));h.addView(text("VOICE LAB  /  LOCAL STUDIO",11,muted,true));header.addView(h);root.addView(header);space(root,12)
+        val h=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(12),0,0,0)};h.addView(text("HANZI",26,fg,true));h.addView(text("VOICE LAB  /  CINEMATIC 1.1",11,muted,true));header.addView(h);root.addView(header);space(root,12)
         root.addView(text("●  OFFLINE  •  Tekst → miks → MP3",13,accent,true));space(root,18)
         val input=card("01   WRITE TEXT","Shkruaj narracionin ose dialogun.")
         script=EditText(this).apply{setTextColor(fg);setHintTextColor(muted);hint="Narrator: The night was silent.\nAlex: Did you hear that?\nMia: It was only the wind.";textSize=16f;gravity=Gravity.TOP or Gravity.START;minLines=6;maxLines=12;inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES;setPadding(dp(14),dp(12),dp(14),dp(12));background=rounded(bg,12,stroke);filters=arrayOf(InputFilter.LengthFilter(ScriptDirector.MAX_CHARS))}
         input.addView(script,LinearLayout.LayoutParams(-1,-2));space(input,8);countText=text("0 / ${ScriptDirector.MAX_CHARS}",12,muted);input.addView(countText)
         val settingsCard=card("02   VOICE & MIX","Zgjidh gjuhën, zërin dhe miksimin.")
         lang=selector(Language.entries.map{it.label});field(settingsCard,"Gjuha",lang)
-        voice=selector(Voices.english.map{it.name});field(settingsCard,"Zëri bazë",voice);voice.setSelection(17)
-        preset=selector(Presets.all.map{it.title});field(settingsCard,"Preset-i bazë",preset);preset.setSelection(1)
+        voice=selector(Voices.english.map{it.name});field(settingsCard,"Zëri bazë",voice);voice.setSelection(13)
+        preset=selector(Presets.all.map{it.title});field(settingsCard,"Preset-i bazë",preset);preset.setSelection(Presets.all.indexOfFirst{it.id=="cinematic_director"})
         auto=Switch(this).apply{text="Text Recognition · automatik";setTextColor(fg);isChecked=true;textSize=14f};settingsCard.addView(auto);settingsCard.addView(text("Ndan folësit dhe zgjedh miksimet sipas strukturës dhe fjalëve kyçe. Nuk përdor model gjuhësor cloud.",12,muted));space(settingsCard,8)
+        layering=Switch(this).apply{text="Shtresëzim automatik i zërave";setTextColor(fg);isChecked=true;textSize=14f};settingsCard.addView(layering)
+        settingsCard.addView(text("Një performancë dytësore në kulmet dramatike. Shqip: i njëjti zë me shtresë DSP.",12,muted));space(settingsCard,8)
         analyse=button("Analizo tekstin",false){showPlan()};settingsCard.addView(analyse)
         planText=text("Plani ende nuk është analizuar.",13,muted);space(settingsCard,8);settingsCard.addView(planText)
         val edit=button("Shiko / ndrysho segmentet",false){editPlan()};settingsCard.addView(edit)
@@ -63,7 +65,7 @@ class MainActivity:Activity(){
         slider("Speed",70,130,100,"%")
         slider("Pitch",-5,5,0," st")
         format=selector(kbps.map{"$it kbps · stereo MP3"});format.setSelection(2);field(advanced,"Cilësia MP3",format)
-        outro=selector(listOf("Pa outro","Dark Outro · 3 s","Dark Outro · 6 s"));field(advanced,"Fundi instrumental",outro)
+        outro=selector(listOf("Pa outro","Dark Outro · 3 s","Dark Outro · 6 s"));outro.setSelection(1);field(advanced,"Fundi instrumental",outro)
         val render=card("04   GENERATE","Gjenerim lokal në CPU. MP3 kontrollohet me dekodim.")
         gen=button("▶   GENERATE MP3",true){startRender()};render.addView(gen)
         progress=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply{max=100;visibility=View.GONE};render.addView(progress,LinearLayout.LayoutParams(-1,dp(8)).apply{topMargin=dp(12)})
@@ -73,9 +75,9 @@ class MainActivity:Activity(){
         play=button("▶  Dëgjo",false){togglePlayback()}.apply{isEnabled=false};save=button("Ruaj MP3",false){saveResult()}.apply{isEnabled=false}
         actions.addView(play,LinearLayout.LayoutParams(0,-2,1f));actions.addView(save,LinearLayout.LayoutParams(0,-2,1f).apply{leftMargin=dp(8)});render.addView(actions)
         val library=card("05   LIBRARY","Skedarët e eksportuar në aplikacion.");exports=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL};library.addView(exports);refreshLibrary()
-        val listener=object:android.widget.AdapterView.OnItemSelectedListener{override fun onNothingSelected(parent:AdapterView<*>?){};override fun onItemSelected(parent:AdapterView<*>?,view:View?,position:Int,id:Long){if(parent===lang){voice.adapter=adapter(Voices.list(language()).map{it.name});voice.setSelection(if(language()==Language.EN)17 else 0)};invalidatePlan()}}
+        val listener=object:android.widget.AdapterView.OnItemSelectedListener{override fun onNothingSelected(parent:AdapterView<*>?){};override fun onItemSelected(parent:AdapterView<*>?,view:View?,position:Int,id:Long){if(parent===lang){voice.adapter=adapter(Voices.list(language()).map{it.name});voice.setSelection(if(language()==Language.EN)13 else 0)};invalidatePlan()}}
         lang.onItemSelectedListener=listener;voice.onItemSelectedListener=listener;preset.onItemSelectedListener=listener
-        auto.setOnCheckedChangeListener{_,_->invalidatePlan()}
+        auto.setOnCheckedChangeListener{_,_->invalidatePlan()};layering.setOnCheckedChangeListener{_,_->invalidatePlan()}
         script.addTextChangedListener(object:TextWatcher{override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){};override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){countText.text="${s?.length?:0} / ${ScriptDirector.MAX_CHARS}";invalidatePlan()};override fun afterTextChanged(s:Editable?){} })
         script.setText(savedInstanceState?.getString("script")?:getPreferences(MODE_PRIVATE).getString("draft",""));lang.setSelection(savedInstanceState?.getInt("language")?:0)
     }
@@ -95,23 +97,18 @@ class MainActivity:Activity(){
             val slider = settings.getValue(name)
             return (slider.progress + (slider.tag as Int)).toDouble()
         }
-        return MixControls(
-            value("Intensity") / 100.0,
-            value("Bass") / 100.0,
-            value("Reverb / space") / 100.0,
-            value("Music") / 100.0,
-            (value("Speed") / 100.0).toFloat(),
-            value("Pitch")
-        )
+        return MixControls(value("Intensity") / 100.0, value("Bass") / 100.0,
+            value("Reverb / space") / 100.0, value("Music") / 100.0,
+            (value("Speed") / 100.0).toFloat(), value("Pitch"))
     }
     private fun invalidatePlan(){plan=null;if(::planText.isInitialized)planText.text="Analizo tekstin ose gjenero drejtpërdrejt."}
-    private fun makePlan():ScriptPlan=ScriptDirector.analyse(script.text.toString(),language(),auto.isChecked,Presets.all[preset.selectedItemPosition.coerceAtLeast(0)].id,Voices.list(language())[voice.selectedItemPosition.coerceIn(0,Voices.list(language()).lastIndex)].sid)
+    private fun makePlan():ScriptPlan=ScriptDirector.analyse(script.text.toString(),language(),auto.isChecked,Presets.all[preset.selectedItemPosition.coerceAtLeast(0)].id,Voices.list(language())[voice.selectedItemPosition.coerceIn(0,Voices.list(language()).lastIndex)].sid,layering.isChecked)
     private fun showPlan(){if(busy)return;try{plan=makePlan();displayPlan()}catch(e:Exception){status.text=e.message;Toast.makeText(this,e.message,Toast.LENGTH_LONG).show()}}
-    private fun displayPlan(){plan?.let{planText.text="${it.segments.size} segmente  •  ${it.roles} role  •  ${it.voices} zëra  •  ${it.styles} miksime"+(if(it.language==Language.SQ&&it.roles>1)"\nShqip: vetëm një zë model, por efekte të ndryshme." else "")}}
-    private fun editPlan(){if(busy)return;if(plan==null)showPlan();val current=plan?:return;val items=current.segments.mapIndexed{i,s->"${i+1}. ${s.role} · ${Voices.list(current.language).first{it.sid==s.sid}.name} · ${Presets.get(s.presetId).title}\n${s.text.take(95)}"};AlertDialog.Builder(this).setTitle("Segmentet (${items.size})").setItems(items.toTypedArray()){_,i->editSegment(i)}.setNegativeButton("Mbyll",null).show()}
-    private fun editSegment(index:Int){val p=plan?:return;val seg=p.segments[index];val v=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(20),dp(10),dp(20),dp(10));addView(text(seg.text,14,fg))};val voices=Voices.list(p.language);val vs=selector(voices.map{it.name});vs.setSelection(voices.indexOfFirst{it.sid==seg.sid});field(v,"Zëri",vs);val ps=selector(Presets.all.map{it.title});ps.setSelection(Presets.all.indexOfFirst{it.id==seg.presetId});field(v,"Miksimi",ps)
-        AlertDialog.Builder(this).setTitle("Segmenti ${index+1}").setView(v).setPositiveButton("Ruaj"){_,_->val changed=p.segments.toMutableList();changed[index]=seg.copy(sid=voices[vs.selectedItemPosition].sid,presetId=Presets.all[ps.selectedItemPosition].id,reason="manual override");plan=p.copy(segments=changed);displayPlan()}.setNegativeButton("Anulo",null).show()}
-    private fun setBusy(value:Boolean){busy=value;listOf<View>(script,lang,voice,preset,auto,analyse,gen,format,outro).forEach{it.isEnabled=!value};settings.values.forEach{it.isEnabled=!value};cancelBtn.visibility=if(value)View.VISIBLE else View.GONE;progress.visibility=if(value)View.VISIBLE else View.GONE;play.isEnabled=!value&&result!=null;save.isEnabled=!value&&result!=null}
+    private fun displayPlan(){plan?.let{planText.text="${it.segments.size} segmente  •  ${it.roles} role  •  ${it.voices} zëra  •  ${it.styles} miksime • ${it.layers} shtresa"+(if(it.language==Language.SQ&&it.roles>1)"\nShqip: vetëm një zë model; shtresat janë DSP." else "")}}
+    private fun editPlan(){if(busy)return;if(plan==null)showPlan();val current=plan?:return;val items=current.segments.mapIndexed{i,s->"${i+1}. ${s.role} · ${Voices.list(current.language).first{it.sid==s.sid}.name} · ${Presets.get(s.presetId).title}${if(s.layerSid!=null)" + layer" else ""}\n${s.text.take(95)}"};AlertDialog.Builder(this).setTitle("Segmentet (${items.size})").setItems(items.toTypedArray()){_,i->editSegment(i)}.setNegativeButton("Mbyll",null).show()}
+    private fun editSegment(index:Int){val p=plan?:return;val seg=p.segments[index];val v=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(20),dp(10),dp(20),dp(10));addView(text(seg.text,14,fg))};val voices=Voices.list(p.language);val vs=selector(voices.map{it.name});vs.setSelection(voices.indexOfFirst{it.sid==seg.sid});field(v,"Zëri",vs);val choices=Presets.all.filter{it.id!="cinematic_director"};val ps=selector(choices.map{it.title});ps.setSelection(choices.indexOfFirst{it.id==seg.presetId}.coerceAtLeast(0));field(v,"Miksimi",ps);val ls=selector(listOf("Pa shtresë")+voices.map{it.name});ls.setSelection(if(seg.layerSid==null)0 else voices.indexOfFirst{it.sid==seg.layerSid}+1);field(v,"Zëri dytësor",ls)
+        AlertDialog.Builder(this).setTitle("Segmenti ${index+1}").setView(v).setPositiveButton("Ruaj"){_,_->val changed=p.segments.toMutableList();changed[index]=seg.copy(sid=voices[vs.selectedItemPosition].sid,presetId=choices[ps.selectedItemPosition].id,reason="manual override",layerSid=if(ls.selectedItemPosition==0)null else voices[ls.selectedItemPosition-1].sid);plan=p.copy(segments=changed);displayPlan()}.setNegativeButton("Anulo",null).show()}
+    private fun setBusy(value:Boolean){busy=value;listOf<View>(script,lang,voice,preset,auto,layering,analyse,gen,format,outro).forEach{it.isEnabled=!value};settings.values.forEach{it.isEnabled=!value};cancelBtn.visibility=if(value)View.VISIBLE else View.GONE;progress.visibility=if(value)View.VISIBLE else View.GONE;play.isEnabled=!value&&result!=null;save.isEnabled=!value&&result!=null}
     private fun startRender(){if(busy)return;val p=try{plan?:makePlan()}catch(e:Exception){status.text=e.message;return};plan=p;displayPlan();val mix=controls();val bitrate=kbps[format.selectedItemPosition];val end=outroSeconds[outro.selectedItemPosition]
         stopPlayback();cancel=AtomicBoolean(false);val token=cancel;setBusy(true);progress.progress=0;status.text="Po përgatis…";getPreferences(MODE_PRIVATE).edit().putString("draft",script.text.toString()).apply()
         worker.execute{try{val r=RenderJob.generate(applicationContext,p,mix,bitrate,end,token){percent,msg->runOnUiThread{if(!destroyed){progress.progress=percent;status.text=msg}}};runOnUiThread{if(!destroyed){result=r;setBusy(false);status.text="✓ MP3 i verifikuar · ${"%.1f".format(r.seconds)} s · ${r.voices} zëra";refreshLibrary()}}}catch(t:Throwable){runOnUiThread{if(!destroyed){setBusy(false);status.text=if(token.get())"Gjenerimi u anulua." else "Gabim: ${t.message?:t.javaClass.simpleName}"}}}}

@@ -3,11 +3,11 @@ android {
     namespace = "com.hanzi.voicelab"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.hanzi.voicelab"
+        applicationId = "com.hanzi.voicelab.cinematic"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0-dev"
+        versionCode = 2
+        versionName = "1.1.0-candidate"
         ndk { abiFilters += "arm64-v8a" }
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }

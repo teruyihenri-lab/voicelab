@@ -1,4 +1,4 @@
-name: VoiceLab Android 15 ARM64
+name: VoiceLab Cinematic Android 15 ARM64
 on:
   workflow_dispatch:
   push:
@@ -59,13 +59,13 @@ jobs:
           set -euo pipefail
           bash scripts/build-android.sh
           mkdir -p delivery
-          cp app/build/outputs/apk/debug/app-debug.apk delivery/Hanzi-VoiceLab-Android15-arm64.apk
-          cp evidence/apk-audit.json delivery/
+          cp app/build/outputs/apk/debug/app-debug.apk delivery/Hanzi-VoiceLab-Cinematic-v1.1-arm64.apk
+          cp evidence/apk-audit.json evidence/host-audit.json delivery/
           (cd delivery && sha256sum *.apk > SHA256SUMS)
       - name: Upload signed offline APK
         uses: actions/upload-artifact@v4
         with:
-          name: Hanzi-VoiceLab-Android15-ARM64
+          name: Hanzi-VoiceLab-Cinematic-v1.1-ARM64
           path: delivery/
           compression-level: 0
           if-no-files-found: error

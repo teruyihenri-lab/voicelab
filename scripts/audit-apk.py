@@ -3,7 +3,7 @@ apk=pathlib.Path(sys.argv[1]); sdk=pathlib.Path(sys.argv[2]);tc=pathlib.Path(sys
 def command(args): return subprocess.check_output([str(x) for x in args],stderr=subprocess.STDOUT,text=True)
 assert apk.is_file(),apk
 signature=command([bt/'apksigner','verify','--verbose',apk]); print(signature)
-manifest=command([bt/'aapt','dump','badging',apk]);print(manifest[:3500]);assert "targetSdkVersion:'35'" in manifest and "com.hanzi.voicelab" in manifest
+manifest=command([bt/'aapt','dump','badging',apk]);print(manifest[:3500]);assert "targetSdkVersion:'35'" in manifest and "package: name='com.hanzi.voicelab.cinematic'" in manifest
 permissions=command([bt/'aapt','dump','permissions',apk]);assert 'android.permission.INTERNET' not in permissions,permissions
 command([bt/'zipalign','-c','-P','16','-v','4',apk])
 with zipfile.ZipFile(apk) as z, tempfile.TemporaryDirectory() as tmp:

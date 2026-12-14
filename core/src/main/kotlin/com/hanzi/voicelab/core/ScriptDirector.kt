@@ -8,9 +8,10 @@ object Voices {
     val english = listOf("af_alloy","af_aoede","af_bella","af_heart","af_jessica","af_kore","af_nicole","af_nova","af_river","af_sarah","af_sky","am_adam","am_echo","am_eric","am_fenrir","am_liam","am_michael","am_onyx","am_puck","am_santa","bf_alice","bf_emma","bf_isabella","bf_lily","bm_daniel","bm_fable","bm_george","bm_lewis").mapIndexed{ i,n -> Voice(i,n) }
     fun list(lang:Language)=if(lang==Language.EN) english else listOf(Voice(0,"Edon"))
 }
-data class Segment(val text:String,val role:String,val sid:Int,val presetId:String,val reason:String)
+data class Segment(val text:String,val role:String,val sid:Int,val presetId:String,val reason:String,val layerSid:Int?=null)
 data class ScriptPlan(val language:Language,val segments:List<Segment>) {
-    val voices:Int get()=segments.map{it.sid}.distinct().size
+    val voices:Int get()=segments.flatMap{listOfNotNull(it.sid,it.layerSid)}.distinct().size
+    val layers:Int get()=segments.count{it.layerSid!=null}
     val roles:Int get()=segments.map{it.role.lowercase(Locale.ROOT)}.distinct().size
     val styles:Int get()=segments.map{it.presetId}.distinct().size
 }
@@ -18,7 +19,7 @@ object ScriptDirector {
     const val MAX_CHARS=6000
     private val label = Regex("^([\\p{L}][\\p{L}\\p{N} _-]{0,23}):\\s+(.+)$")
     private val metadata=setOf("title","note","subject","warning","example","chapter","summary","titulli","shënim","kapitulli","përmbledhje")
-    private val rolePool=listOf(17,3,11,9,13,7,24,21,18,0,26,2,16,5,15,4,12,23,19,1,25,10,14,20,27,6,8,22)
+    private val rolePool=listOf(13,3,14,9,17,7,25,21,18,0,26,2,16,5,15,4,12,23,19,1,24,10,11,20,27,6,8,22)
     private val moods=listOf(
         Triple("horror",Regex("\\b(horror|terrified|ghost|haunted|nightmare|terror|frikë|tmerr|fantazmë|makth)\\b",RegexOption.IGNORE_CASE),"tension"),
         Triple("sub_impact",Regex("\\b(explosion|impact|thunder|boom|shpërthim|goditje|bubullimë)\\b",RegexOption.IGNORE_CASE),"impact"),
@@ -27,7 +28,7 @@ object ScriptDirector {
         Triple("warm_story",Regex("\\b(love|remember|home|hope|family|friend|dashuri|kujtoj|familje|shpresë|shtëpi)\\b",RegexOption.IGNORE_CASE),"emocion"),
         Triple("bright",Regex("\\b(discover|learn|amazing|why|how|zbuloni|mëso|pse|si)\\b",RegexOption.IGNORE_CASE),"shpjegim"))
     /** Deterministic local recognition: explicit roles and lexical cues, not a semantic LLM. */
-    fun analyse(text:String,language:Language,auto:Boolean,manualPreset:String,manualSid:Int):ScriptPlan {
+    fun analyse(text:String,language:Language,auto:Boolean,manualPreset:String,manualSid:Int,layering:Boolean=false):ScriptPlan {
         require(text.isNotBlank()){ "Shkruaj tekstin." }
         require(text.length<=MAX_CHARS){ "Maksimumi $MAX_CHARS karaktere për gjenerim." }
         require(Voices.list(language).any{it.sid==manualSid}){"Zë i pavlefshëm."}
@@ -55,13 +56,23 @@ object ScriptDirector {
             }
             for(chunk in chunks(raw)){
                 val mood=if(auto)moods.firstOrNull{it.second.containsMatchIn(chunk)} else null
-                val style=when{!auto->manualPreset;mood!=null->mood.first;hasRole||quoted->"dialogue";chunk.endsWith('!')->"bright";else->manualPreset}
+                val basePreset=if(manualPreset=="cinematic_director")"dark_authority" else manualPreset
+                val style=when{!auto->basePreset;mood!=null->mood.first;hasRole||quoted->"dialogue";chunk.endsWith('!')->"bright";else->basePreset}
                 result.add(Segment(chunk,role,sid,style,mood?.third?:if(auto)"strukturë / zgjedhje bazë" else "manual"))
             }
         }
         require(result.isNotEmpty()){ "Nuk u gjet tekst për lexim." }
         require(result.size<=180){ "Shumë segmente. Shkurto tekstin." }
-        return ScriptPlan(language,result)
+        val directed=result.mapIndexed { i,s ->
+            val style=if(auto&&manualPreset=="cinematic_director"&&s.reason=="strukturë / zgjedhje bazë") {
+                when { result.size==1 -> "dark_authority"; i==0 -> "cold_intimate"; i==result.lastIndex -> "wide_cinematic"; i==result.lastIndex-1&&result.size>=4&&s.role.lowercase(Locale.ROOT) in listOf("narrator","narratori","narration") -> "epic"; else -> "dark_authority" }
+            } else s.presetId
+            val layer=if(layering&&style in setOf("sub_impact","epic","wide_cinematic","dark_authority")&&s.text.length<=150) {
+                if(language==Language.SQ) 0 else listOf(14,3,13,25,17).first{it!=s.sid}
+            } else null
+            s.copy(presetId=style,layerSid=layer,reason=if(style!=s.presetId)"cinematic arc" else s.reason)
+        }
+        return ScriptPlan(language,directed)
     }
     private fun chunks(s:String):List<String>{
         val sentences=s.split(Regex("(?<=[.!?…])\\s+")).filter{it.isNotBlank()}
