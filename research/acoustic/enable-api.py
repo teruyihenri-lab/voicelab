@@ -14,7 +14,7 @@ def flags():
         return False,False
 
 def walk(node,depth=0):
-    if depth>16:return
+    if depth>28:return
     yield node
     try:
         for i in range(min(node.childCount,300)):
@@ -22,32 +22,100 @@ def walk(node,depth=0):
             if child is not None:yield from walk(child,depth+1)
     except Exception: return
 
+def normalize(text):
+    return ' '.join((text or '').split()).casefold().rstrip(':')
+
+def visible(node):
+    try:
+        return node.getState().contains(pyatspi.STATE_SHOWING)
+    except Exception:
+        return False
+
+def labels(node):
+    values=[node.name]
+    try:
+        t=node.queryText()
+        if 0<t.characterCount<=180:
+            values.append(t.getText(0,t.characterCount))
+    except Exception:
+        pass
+    return {normalize(v) for v in values if v}
+
+def action_for(node):
+    try:
+        a=node.queryAction()
+        for i in range(a.nActions):
+            if a.getName(i).casefold() in ('click','press','activate','toggle','check','jump','select'):
+                return (node,a,i)
+    except Exception:
+        pass
+    return None
+
 def find(label):
     matches=[]
+    points=[]
     for node in walk(pyatspi.Registry.getDesktop(0)):
         try:
-            if node.name.strip().casefold()!=label.casefold():continue
-            if node.getRoleName() not in ('push button','toggle button','check box','switch','page tab','menu item','radio button'):continue
-            if not node.getState().contains(pyatspi.STATE_SHOWING):continue
-            action=node.queryAction()
-            for i in range(action.nActions):
-                if action.getName(i).casefold() in ('click','press','activate','toggle','check'):
-                    matches.append((node,action,i));break
-        except Exception:continue
-    return matches
+            if not visible(node) or normalize(label) not in labels(node):continue
+            # WebView tabs often expose a static text child of an actionable parent.
+            current=node
+            for _ in range(4):
+                if current is None or not visible(current):break
+                action=action_for(current)
+                if action:
+                    if not any(x[0]==action[0] for x in matches):matches.append(action)
+                    break
+                if current.getRoleName() in ('frame','document web','application','desktop frame','dialog'):break
+                current=current.parent
+            # Fallback to the center of the actual visible matching label, never guessed coordinates.
+            if not action_for(node):
+                try:
+                    e=node.queryComponent().getExtents(pyatspi.DESKTOP_COORDS)
+                    if e.width>0 and e.height>0 and e.x>=0 and e.y>=0 and e.width<=800 and e.height<=200:
+                        point=(e.x+e.width//2,e.y+e.height//2)
+                        if point not in points:points.append(point)
+                except Exception:
+                    pass
+        except Exception:
+            continue
+    return matches,points
 
-def click(label,seconds=15):
+def diagnostics():
+    # Report only predefined navigation words and roles. Never emit arbitrary UI text or credentials.
+    words=('settings','other apps','general','audio','advanced','integrations','developer','control','about','appearance','account','voice')
+    found=set()
+    for node in walk(pyatspi.Registry.getDesktop(0)):
+        try:
+            if not visible(node):continue
+            for label in labels(node):
+                for w in words:
+                    if label==w or label.startswith(w+' '):
+                        found.add((w,node.getRoleName(),bool(action_for(node))))
+        except Exception:
+            pass
+    print('Visible navigation diagnostics:', sorted(found))
+
+def click(label,seconds=35):
     until=time.monotonic()+seconds
     while time.monotonic()<until:
-        items=find(label)
+        items,points=find(label)
         if len(items)==1:
             node,action,i=items[0]
             if not action.doAction(i):raise RuntimeError('UI action refused: '+label)
-            time.sleep(1)
+            time.sleep(2)
             return
-        if len(items)>1:raise RuntimeError('Ambiguous UI control: '+label)
+        if not items and len(points)==1:
+            x,y=points[0]
+            pyatspi.Registry.generateMouseEvent(x,y,'b1c')
+            time.sleep(2)
+            return
+        if len(items)>1 or (not items and len(points)>1):
+            # Identically labelled nested nodes may settle after the page loads.
+            time.sleep(1)
+            continue
         time.sleep(.5)
-    raise RuntimeError('Documented visible control not accessible: '+label)
+    diagnostics()
+    raise RuntimeError('Documented visible control missing or ambiguous: '+label)
 
 def wait_flag(index):
     until=time.monotonic()+10
@@ -58,8 +126,9 @@ def wait_flag(index):
 
 try:
     if flags()!=(True,True):
-        click('Settings',30)
-        click('Other apps')
+        if not any(find('Other apps')):
+            click('Settings',45)
+        click('Other apps',45)
         if not flags()[0]:
             click('Allow other apps to control VoiceChange');wait_flag(0)
         if not flags()[1]:

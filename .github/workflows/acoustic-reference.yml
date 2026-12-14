@@ -67,6 +67,7 @@ jobs:
           # Restrict the third-party program to a disposable account, with no repository
           # files, tokens, private reference voices or network egress.
           sudo useradd --system --create-home --home-dir /tmp/vl-oracle-home --shell /bin/bash vl-oracle
+          sudo install -d -m 700 -o vl-oracle -g "$(id -gn vl-oracle)" /tmp/vl-oracle-home/runtime
           chmod 700 "$GITHUB_WORKSPACE"
           sudo chown -R vl-oracle:vl-oracle "$R"
           sudo chmod 700 "$R"

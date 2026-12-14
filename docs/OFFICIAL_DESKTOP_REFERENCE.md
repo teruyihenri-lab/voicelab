@@ -12,3 +12,7 @@ The exact same 24 kHz float32 fixture is processed by the 60 implemented Kotlin 
 - V1.4 build run 49365351628 completed successfully; this experiment deliberately does not trigger a new Android APK.
 
 The original desktop engine, exact website RVC model revisions, rights and all-catalogue acoustic parity remain unresolved. Do not treat the free desktop application as permission to redistribute its binaries or paid voices. Only use properly authorized model weights and independently implemented DSP for Android.
+
+## Second CI attempt
+
+Run 49369046904 downloaded the official 112 MB installer, installed FFmpeg, compiled the core and rendered all 60 local effects. It failed before official capture: the visible Other apps control was not found by the strict AT-SPI selector after Settings. The follow-up allows exact visible text labels, actionable ancestors and a unique label's screen position, waits longer, logs only predefined navigation terms, and creates the XDG runtime directory before D-Bus starts. The app remains network-isolated; no private preferences, credentials or subscription restrictions are modified. This is a candidate UI correction, not a confirmed reference capture.
