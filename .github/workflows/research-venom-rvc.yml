@@ -1,0 +1,92 @@
+name: Research - actual Venom RVC and Sonic
+on:
+  workflow_dispatch:
+  push:
+    branches: [research-character-voices]
+    paths: ['.github/workflows/research-venom-rvc.yml','research/venom/**']
+permissions:
+  contents: read
+jobs:
+  sonic-source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Acquire pinned Apache-2.0 speech pitch engine
+        run: |
+          set -euxo pipefail
+          mkdir sonic-source
+          base=https://raw.githubusercontent.com/waywardgeek/sonic/b93885dcb70aae50c6f76b0fe4e0868f029a077e
+          curl -fL --retry 2 "$base/Sonic.java" -o sonic-source/Sonic.java
+          curl -fL --retry 2 "$base/LICENSE" -o sonic-source/LICENSE
+          test "$(git hash-object sonic-source/Sonic.java)" = 3a2594009f45f9c432ab83bfb674cffb8f2f9d87
+          test "$(git hash-object sonic-source/LICENSE)" = d645695673349e3947e8e5ae42332d0ac3164cd7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sonic-pinned-source
+          path: sonic-source/
+          if-no-files-found: error
+          retention-days: 7
+  rvc:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: w-okada/voice-changer
+          ref: 7e2ce5c4800010bbc7604968bd29b802534fac05
+          path: upstream-rvc
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install pinned CPU inference and export runtime
+        run: |
+          python -m pip install --disable-pip-version-check torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --disable-pip-version-check numpy==1.26.4 scipy==1.15.3 onnx==1.18.0 onnxruntime==1.22.1
+      - name: Download verified public model and export ONNX
+        env:
+          TORCH_FORCE_WEIGHTS_ONLY_LOAD: '1'
+          OMP_NUM_THREADS: '4'
+          MKL_NUM_THREADS: '4'
+        run: |
+          python research/venom/export_and_test.py acquire
+      - name: Synthesize fresh test sentence locally
+        run: |
+          set -euxo pipefail
+          mkdir -p tts
+          base=https://github.com/k2-fsa/sherpa-onnx/releases/download
+          curl -fL --retry 2 "$base/v1.12.40/sherpa-onnx-v1.12.40-linux-x64-static.tar.bz2" -o tts/runtime.tar.bz2
+          curl -fL --retry 2 "$base/tts-models/sherpa-onnx-pocket-tts-int8-2026-01-26.tar.bz2" -o tts/pocket.tar.bz2
+          echo "7e763df44f3e96aa3f612bf7a39a1196daf0e1ed3194591e0f186d24a8b14534  tts/runtime.tar.bz2" | sha256sum -c
+          echo "f4da7c7bd465f7b91e89191487fe90504396a51d6f0bcf94d0787633e2657293  tts/pocket.tar.bz2" | sha256sum -c
+          tar -xjf tts/runtime.tar.bz2 -C tts
+          tar -xjf tts/pocket.tar.bz2 -C tts
+          bin=$(find tts -type f -name sherpa-onnx-offline-tts | head -n 1)
+          m=$(dirname "$(find tts -type f -name lm_main.int8.onnx | head -n 1)")
+          "$bin" --pocket-lm-flow="$m/lm_flow.int8.onnx" --pocket-lm-main="$m/lm_main.int8.onnx" --pocket-encoder="$m/encoder.onnx" --pocket-decoder="$m/decoder.int8.onnx" --pocket-text-conditioner="$m/text_conditioner.onnx" --pocket-vocab-json="$m/vocab.json" --pocket-token-scores-json="$m/token_scores.json" --reference-audio=private_voice_refs/B_authority.wav --num-threads=4 --num-steps=8 --output-filename=research-output/dry.wav "There is something lurking beneath the city. Tonight, it finally wakes."
+      - name: Run genuine neural voice conversion on CPU
+        env:
+          OMP_NUM_THREADS: '4'
+          MKL_NUM_THREADS: '4'
+        run: |
+          set -euxo pipefail
+          python research/venom/export_and_test.py infer
+          ffmpeg -y -v error -i research-output/venom_rvc.wav -c:a libmp3lame -b:a 192k research-output/venom_rvc.mp3
+          ffmpeg -v error -xerror -i research-output/venom_rvc.mp3 -f null -
+          cp upstream-rvc/LICENSE research-output/RVC_EXPORTER_LICENSE.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: venom-rvc-research-preview
+          path: research-output/
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: venom-rvc-synth-onnx
+          path: rvc-models/venom.onnx
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
