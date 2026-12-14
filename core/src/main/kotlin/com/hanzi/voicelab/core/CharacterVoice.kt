@@ -155,6 +155,10 @@ object CharacterVoiceEngine {
         require(input.samples.size<=input.rate*60L){"Character phrase too long"}
         val raw=ReferenceResampler.convert(input.samples,input.rate,SR)
         if(rms(raw)<1e-7)return MonoAudio(raw,SR)
+        if(profile==CharacterVoice.ABYSS){
+            val calibrated=AbyssReference.apply(raw,strength,::pitch){filter(it,35.0,true)}
+            return MonoAudio(norm(calibrated,.13,.88),SR)
+        }
         val source=norm(filter(raw,45.0,true),.13,.75)
         profile.localEffect?.let { return MonoAudio(norm(LocalEffects.apply(source,it,strength,::pitch),.13,.88),SR) }
         val f0=estimatePitch(MonoAudio(source,SR))?:if(profile==CharacterVoice.ABYSS)115.0 else 130.0

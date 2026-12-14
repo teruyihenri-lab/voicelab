@@ -1,4 +1,4 @@
-name: Acoustic research - public offline browser effect
+name: Acoustic research - independent Abyss validation and deep effects
 on:
   workflow_dispatch:
   push:
@@ -7,16 +7,21 @@ on:
       - '.github/workflows/acoustic-browser.yml'
       - 'research/acoustic/browser-capture.mjs'
       - 'research/acoustic/browser-compare.py'
+      - 'core/src/main/kotlin/com/hanzi/voicelab/core/AbyssReference.kt'
 permissions:
   contents: read
+concurrency:
+  group: voicelab-reference
+  cancel-in-progress: false
 jobs:
-  abyss:
+  deep_effects:
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -24,18 +29,18 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Create shared synthetic audio fixture and local effect output
+      - name: Render independent synthetic speech through both engines
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p browser-results /tmp/vl-browser-reference/local
+          mkdir -p browser-results /tmp/vl-browser-reference/local /tmp/baseline-core
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends ffmpeg espeak-ng python3-numpy python3-scipy
           R=/tmp/vl-browser-reference
-          espeak-ng -v en-us -s 150 -w "$R/speech.wav" "The light is fading. Speak clearly, and listen to the voice in the darkness."
-          ffmpeg -v error -y -i "$R/speech.wav" -af "apad=pad_dur=1.2" -ar 48000 -ac 1 -c:a pcm_s16le "$R/phrase.wav"
-          ffmpeg -v error -y -stream_loop 5 -i "$R/phrase.wav" -ar 48000 -ac 1 -c:a pcm_s16le "$R/dry.wav"
+          espeak-ng -v en-us+f3 -s 145 -w "$R/speech.wav" "Beyond the old lighthouse, a quiet sea meets the moonlit sky. The keeper opens a small wooden box and finds a compass wrapped in blue cloth. Three boats are returning from the harbor. Count the stars, remember the path, and keep the lantern burning until the morning tide."
+          ffmpeg -v error -y -i "$R/speech.wav" -af "apad=pad_dur=1.2" -ar 48000 -ac 1 -c:a pcm_s16le "$R/dry.wav"
           ffmpeg -v error -y -i "$R/dry.wav" -ar 24000 -ac 1 -f f32le "$R/dry.f32"
+          cp "$R/dry.f32" "$R/input.f32"
           if ! command -v kotlinc >/dev/null; then
             curl -fL --retry 2 https://github.com/JetBrains/kotlin/releases/download/v2.1.20/kotlin-compiler-2.1.20.zip -o /tmp/kotlin-reference.zip
             unzip -q /tmp/kotlin-reference.zip -d /tmp/kotlin-reference
@@ -43,11 +48,18 @@ jobs:
           fi
           mkdir -p /tmp/ref-java
           javac -d /tmp/ref-java core/src/main/java/sonic/Sonic.java
-          kotlinc core/src/main/kotlin/com/hanzi/voicelab/core/*.kt tests/ReferenceEffects.kt -cp /tmp/ref-java -include-runtime -d /tmp/reference-effects.jar
+          kotlinc core/src/main/kotlin/com/hanzi/voicelab/core/*.kt tests/ReferenceEffects.kt tests/CheckAbyss.kt -cp /tmp/ref-java -include-runtime -d /tmp/reference-effects.jar
+          java -cp /tmp/reference-effects.jar:/tmp/ref-java CheckAbyssKt "$R"
           java -cp /tmp/reference-effects.jar:/tmp/ref-java ReferenceEffectsKt "$R/dry.f32" "$R/local"
-          ffmpeg -v error -y -f f32le -ar 24000 -ac 1 -i "$R/local/abyss.f32" browser-results/local-abyss.wav
+          cp core/src/main/kotlin/com/hanzi/voicelab/core/*.kt /tmp/baseline-core/
+          git show 8d30d162840d9faf49c9fea20cc67bc1b30a4646:core/src/main/kotlin/com/hanzi/voicelab/core/CharacterVoice.kt > /tmp/baseline-core/CharacterVoice.kt
+          kotlinc /tmp/baseline-core/*.kt tests/CheckAbyss.kt -cp /tmp/ref-java -include-runtime -d /tmp/baseline-reference.jar
+          mkdir -p "$R/baseline"
+          cp "$R/input.f32" "$R/baseline/input.f32"
+          java -cp /tmp/baseline-reference.jar:/tmp/ref-java CheckAbyssKt "$R/baseline"
+          cp "$R/baseline/candidate-abyss.f32" "$R/baseline-abyss.f32"
           cp "$R/dry.wav" browser-results/input.wav
-          printf 'LOCAL_OUTPUT_READY\n' > browser-results/status.txt
+          printf 'INDEPENDENT_FIXTURE_AND_LOCAL_OUTPUTS_READY\n' > browser-results/status.txt
       - name: Prepare disposable browser environment
         shell: bash
         run: |
@@ -65,34 +77,65 @@ jobs:
           chmod 700 "$GITHUB_WORKSPACE"
           sudo chown -R vl-browser:vl-browser "$R"
           sudo chmod 700 "$R"
-      - name: Record Abyss via the original public browser UI with synthetic microphone
+      - name: Compare three free live effects through ordinary public controls
         shell: bash
         run: |
           set -euo pipefail
           R=/tmp/vl-browser-reference
           NODE_BIN=$(command -v node)
-          set +e
-          sudo runuser -u vl-browser -- env -i HOME=/tmp/vl-browser-home PATH=/usr/local/bin:/usr/bin:/bin PLAYWRIGHT_BROWSERS_PATH="$R/browsers" "$NODE_BIN" "$R/browser-capture.mjs" "$R/dry.wav" "$R/output" Abyss
-          CAPTURE=$?
-          set -e
-          if sudo test -d "$R/output"; then
-            sudo cp -r "$R/output/." browser-results/
-            sudo chown -R "$(id -u):$(id -g)" browser-results
+          FAIL=0
+          # Three bounded normal UI recordings only, no catalogue crawling, paid jobs,
+          # repeated failed-access retries, accounts or bypass of any site limits.
+          for EFFECT in Abyss Giant Granite; do
+            SLUG=$(printf '%s' "$EFFECT" | tr '[:upper:]' '[:lower:]')
+            OUT="browser-results/$SLUG"
+            mkdir -p "$OUT"
+            set +e
+            sudo runuser -u vl-browser -- env -i HOME=/tmp/vl-browser-home PATH=/usr/local/bin:/usr/bin:/bin PLAYWRIGHT_BROWSERS_PATH="$R/browsers" "$NODE_BIN" "$R/browser-capture.mjs" "$R/dry.wav" "$R/output-$SLUG" "$EFFECT"
+            CAPTURE=$?
+            set -e
+            if sudo test -d "$R/output-$SLUG"; then
+              sudo cp -r "$R/output-$SLUG/." "$OUT/"
+              sudo chown -R "$(id -u):$(id -g)" "$OUT"
+            fi
+            if [ "$CAPTURE" != 0 ]; then
+              printf 'REFERENCE_CAPTURE_FAILED\n' > "$OUT/status.txt"
+              FAIL=1
+              continue
+            fi
+            ffmpeg -v error -y -i "$OUT/reference-recording.bin" -ar 24000 -ac 1 -f f32le "$OUT/reference.f32"
+            ffmpeg -v error -y -i "$OUT/reference-recording.bin" -ar 24000 -ac 1 "$OUT/reference.wav"
+            sudo cp "$R/local/$SLUG.f32" "$OUT/local.f32"
+            sudo chown "$(id -u):$(id -g)" "$OUT/local.f32"
+            ffmpeg -v error -y -f f32le -ar 24000 -ac 1 -i "$OUT/local.f32" "$OUT/local.wav"
+            /usr/bin/python3 research/acoustic/browser-compare.py "$OUT/reference.f32" "$OUT/local.f32" "$OUT/comparison.json"
+            if [ "$SLUG" = abyss ]; then
+              sudo cp "$R/baseline-abyss.f32" "$OUT/baseline.f32"
+              sudo chown "$(id -u):$(id -g)" "$OUT/baseline.f32"
+              /usr/bin/python3 research/acoustic/browser-compare.py "$OUT/reference.f32" "$OUT/baseline.f32" "$OUT/baseline-comparison.json"
+              /usr/bin/python3 - "$OUT" <<'PY'
+          import json, sys
+          from pathlib import Path
+          p=Path(sys.argv[1])
+          before=json.loads((p/'baseline-comparison.json').read_text())
+          after=json.loads((p/'comparison.json').read_text())
+          b=before['log_spectral_distance_db']; a=after['log_spectral_distance_db']
+          r=dict(status='IMPROVED_ON_NEW_FIXTURE' if a<b else 'NOT_IMPROVED_ON_NEW_FIXTURE',before_db=b,after_db=a,relative_error_reduction=1-a/b if b else None,independent_utterance_and_synthetic_voice=True,exact_parity=False,listening_review_required=True,android_tested=False)
+          (p/'validation.json').write_text(json.dumps(r,indent=2)+'\n')
+          print(json.dumps(r))
+          PY
+            fi
+            printf 'REFERENCE_MEASURED_NOT_PARITY_APPROVED\n' > "$OUT/status.txt"
+          done
+          if [ "$FAIL" != 0 ]; then
+            printf 'ONE_OR_MORE_CAPTURES_FAILED\n' > browser-results/status.txt
+            exit 1
           fi
-          if [ "$CAPTURE" != 0 ]; then
-            printf 'BROWSER_CAPTURE_FAILED_SEE_DIAGNOSTICS\n' > browser-results/status.txt
-            exit "$CAPTURE"
-          fi
-          ffmpeg -v error -y -i browser-results/reference-recording.bin -ar 24000 -ac 1 -f f32le browser-results/reference.f32
-          ffmpeg -v error -y -i browser-results/reference-recording.bin -ar 24000 -ac 1 browser-results/reference-abyss.wav
-          sudo cp "$R/local/abyss.f32" browser-results/local-abyss.f32
-          sudo chown "$(id -u):$(id -g)" browser-results/local-abyss.f32
-          /usr/bin/python3 research/acoustic/browser-compare.py browser-results/reference.f32 browser-results/local-abyss.f32 browser-results/comparison.json
-          printf 'ORIGINAL_BROWSER_REFERENCE_CAPTURED_NOT_PARITY_APPROVED\n' > browser-results/status.txt
+          printf 'THREE_REFERENCE_CAPTURES_MEASURED_NOT_PARITY_APPROVED\n' > browser-results/status.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: VoiceLab-Abyss-browser-reference
+          name: VoiceLab-deep-effects-independent-validation
           path: browser-results/
           if-no-files-found: warn
           retention-days: 7

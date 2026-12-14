@@ -1,0 +1,9 @@
+# Abyss first acoustic calibration — 2026-12-14
+
+A successful official free live browser recording (run 49372949448, artifact 16800996570) was downloaded and processed locally. The recording was made with browser networking disabled after the normal public live UI loaded. It is an Opus reference, not a guarantee of matching desktop or cloud conversion.
+
+The independent implementation shifts pitch by a fixed -10 semitones, applies a 35 Hz high-pass filter and a symmetric 129-tap FIR equalizer. It uses the existing Sonic Java engine and contains no captured audio, proprietary weights, browser code or network dependency.
+
+Host calibration: thirteen pitch settings from -14 to -6 semitones and seven dry/shifted blend settings were examined (91 candidates). A smooth bounded EQ was fitted to the first half of the 11.1 s reference, with a second segment used as a check. Both segments derive from the same repeated synthetic utterance, so this is not independent generalization evidence. The verified Kotlin output reduced overall level-matched spectral error from 15.8466 to 12.6737 dB and second-segment error from 15.9689 to 13.0651 dB. The exact local source hashes were checked before committing. Five strengths, twenty tone/sample-rate combinations and silence passed the host checks in tests/CheckAbyss.kt. No Android device test or listening acceptance occurred.
+
+The follow-up bounded research workflow uses a different longer utterance and female synthetic voice to compare the previous and calibrated Abyss, then capture one reference each for Giant and Granite. Only ordinary free live controls are used; no catalogue scraping, locked voices, premium job submissions, or quota bypass. It reports separately whether improvement generalizes. No Android build is triggered. All other profiles and model identities remain unverified. A lower spectral error does not mean the sound is identical.

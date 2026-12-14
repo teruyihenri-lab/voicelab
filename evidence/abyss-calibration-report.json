@@ -1,0 +1,40 @@
+{
+  "source_run": 49372949448,
+  "reference_artifact": 16800996570,
+  "reference_sha256": "a4b15746131729767bcaa5e5f8c56a2aebddddd5f1f24298a76edf3b5f6abb46",
+  "method": "91 combinations fit on first half, later half same repeated utterance; fixed offset 2.3 s, level matched STFT",
+  "baseline": {
+    "first_segment_db": 15.719836353090823,
+    "second_segment_db": 15.968906177568929,
+    "all_db": 15.846560664334119,
+    "peak": 0.8799999952316284,
+    "samples": 926904
+  },
+  "candidate": {
+    "first_segment_db": 12.258492373188794,
+    "second_segment_db": 13.065058700487167,
+    "all_db": 12.673697869767445,
+    "peak": 0.8799999952316284,
+    "samples": 926904
+  },
+  "relative_second_segment_error_reduction": 0.1818438561033513,
+  "fixed_semitones": -10,
+  "fit_variants": 91,
+  "holdout_independent_speaker_or_utterance": false,
+  "android_tested": false,
+  "exact_parity": false,
+  "host_checks": "PASS: reference fixture, five strengths, 20 sample-rate/tone combinations, silence",
+  "gains_db": [
+    6.996533995896712,
+    -1.8251006460121726,
+    -0.3637689720109307,
+    -1.6923658748676385,
+    0,
+    -0.17517307361406154,
+    -2.521144123642099,
+    -0.7738176060290378,
+    4.986150061991783,
+    3.953098768623722,
+    3.1358817880724565
+  ]
+}
