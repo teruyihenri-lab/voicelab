@@ -1,0 +1,98 @@
+name: Acoustic research - public offline browser effect
+on:
+  workflow_dispatch:
+  push:
+    branches: [acoustic-parity-v1.4]
+    paths:
+      - '.github/workflows/acoustic-browser.yml'
+      - 'research/acoustic/browser-capture.mjs'
+      - 'research/acoustic/browser-compare.py'
+permissions:
+  contents: read
+jobs:
+  abyss:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Create shared synthetic audio fixture and local effect output
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p browser-results /tmp/vl-browser-reference/local
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg espeak-ng python3-numpy python3-scipy
+          R=/tmp/vl-browser-reference
+          espeak-ng -v en-us -s 150 -w "$R/speech.wav" "The light is fading. Speak clearly, and listen to the voice in the darkness."
+          ffmpeg -v error -y -i "$R/speech.wav" -af "apad=pad_dur=1.2" -ar 48000 -ac 1 -c:a pcm_s16le "$R/phrase.wav"
+          ffmpeg -v error -y -stream_loop 5 -i "$R/phrase.wav" -ar 48000 -ac 1 -c:a pcm_s16le "$R/dry.wav"
+          ffmpeg -v error -y -i "$R/dry.wav" -ar 24000 -ac 1 -f f32le "$R/dry.f32"
+          if ! command -v kotlinc >/dev/null; then
+            curl -fL --retry 2 https://github.com/JetBrains/kotlin/releases/download/v2.1.20/kotlin-compiler-2.1.20.zip -o /tmp/kotlin-reference.zip
+            unzip -q /tmp/kotlin-reference.zip -d /tmp/kotlin-reference
+            export PATH="/tmp/kotlin-reference/kotlinc/bin:$PATH"
+          fi
+          mkdir -p /tmp/ref-java
+          javac -d /tmp/ref-java core/src/main/java/sonic/Sonic.java
+          kotlinc core/src/main/kotlin/com/hanzi/voicelab/core/*.kt tests/ReferenceEffects.kt -cp /tmp/ref-java -include-runtime -d /tmp/reference-effects.jar
+          java -cp /tmp/reference-effects.jar:/tmp/ref-java ReferenceEffectsKt "$R/dry.f32" "$R/local"
+          ffmpeg -v error -y -f f32le -ar 24000 -ac 1 -i "$R/local/abyss.f32" browser-results/local-abyss.wav
+          cp "$R/dry.wav" browser-results/input.wav
+          printf 'LOCAL_OUTPUT_READY\n' > browser-results/status.txt
+      - name: Prepare disposable browser environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          R=/tmp/vl-browser-reference
+          cp research/acoustic/browser-capture.mjs "$R/"
+          cp research/acoustic/browser-compare.py "$R/"
+          cd "$R"
+          npm install --no-audit --no-fund --save-exact playwright@1.51.1
+          export PLAYWRIGHT_BROWSERS_PATH="$R/browsers"
+          npx playwright install --with-deps chromium
+          node --check browser-capture.mjs
+          python3 -m py_compile browser-compare.py
+          sudo useradd --system --create-home --home-dir /tmp/vl-browser-home --shell /bin/bash vl-browser
+          chmod 700 "$GITHUB_WORKSPACE"
+          sudo chown -R vl-browser:vl-browser "$R"
+          sudo chmod 700 "$R"
+      - name: Record Abyss via the original public browser UI with synthetic microphone
+        shell: bash
+        run: |
+          set -euo pipefail
+          R=/tmp/vl-browser-reference
+          NODE_BIN=$(command -v node)
+          set +e
+          sudo runuser -u vl-browser -- env -i HOME=/tmp/vl-browser-home PATH=/usr/local/bin:/usr/bin:/bin PLAYWRIGHT_BROWSERS_PATH="$R/browsers" "$NODE_BIN" "$R/browser-capture.mjs" "$R/dry.wav" "$R/output" Abyss
+          CAPTURE=$?
+          set -e
+          if sudo test -d "$R/output"; then
+            sudo cp -r "$R/output/." browser-results/
+            sudo chown -R "$(id -u):$(id -g)" browser-results
+          fi
+          if [ "$CAPTURE" != 0 ]; then
+            printf 'BROWSER_CAPTURE_FAILED_SEE_DIAGNOSTICS\n' > browser-results/status.txt
+            exit "$CAPTURE"
+          fi
+          ffmpeg -v error -y -i browser-results/reference-recording.bin -ar 24000 -ac 1 -f f32le browser-results/reference.f32
+          ffmpeg -v error -y -i browser-results/reference-recording.bin -ar 24000 -ac 1 browser-results/reference-abyss.wav
+          sudo cp "$R/local/abyss.f32" browser-results/local-abyss.f32
+          sudo chown "$(id -u):$(id -g)" browser-results/local-abyss.f32
+          /usr/bin/python3 research/acoustic/browser-compare.py browser-results/reference.f32 browser-results/local-abyss.f32 browser-results/comparison.json
+          printf 'ORIGINAL_BROWSER_REFERENCE_CAPTURED_NOT_PARITY_APPROVED\n' > browser-results/status.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: VoiceLab-Abyss-browser-reference
+          path: browser-results/
+          if-no-files-found: warn
+          retention-days: 7
