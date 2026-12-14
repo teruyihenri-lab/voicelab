@@ -1,0 +1,548 @@
+{
+  "schemaVersion": 1,
+  "snapshotDate": "2026-12-14",
+  "purpose": "Reference catalogue snapshot, not an installed-model manifest. Active library is derived from built-in recipes and installed, device-validated packs.",
+  "sources": [
+    "https://voicechange.io/voices",
+    "https://voicechange.io/voices/effects",
+    "https://voicechange.io/voice-changer-for-venom",
+    "https://voicechange.io/voice-changer-for-abyss"
+  ],
+  "policy": {
+    "runtime": "local-only",
+    "paidInference": false,
+    "usageQuota": false,
+    "enableOnlyAfter": [
+      "verified model or DSP implementation",
+      "license and permission review as applicable",
+      "integrity check",
+      "Android offline execution test"
+    ],
+    "modelStorage": "Share common feature and pitch networks; import verified local voice packs individually rather than bundling the entire reference catalog.",
+    "catalogCountsAreNotInstalledCounts": true
+  },
+  "categories": [
+    {
+      "id": "original",
+      "title": "Original voices",
+      "referenceCount": 79
+    },
+    {
+      "id": "effects",
+      "title": "Effects",
+      "referenceCount": 60
+    },
+    {
+      "id": "natural",
+      "title": "Natural",
+      "referenceCount": 32
+    },
+    {
+      "id": "cartoons",
+      "title": "Cartoons",
+      "referenceCount": 591
+    },
+    {
+      "id": "movies-tv",
+      "title": "Movies & TV",
+      "referenceCount": 199
+    },
+    {
+      "id": "games",
+      "title": "Games",
+      "referenceCount": 918
+    },
+    {
+      "id": "anime",
+      "title": "Anime",
+      "referenceCount": 447
+    },
+    {
+      "id": "vtubers",
+      "title": "VTubers",
+      "referenceCount": 64
+    },
+    {
+      "id": "singers-rappers",
+      "title": "Singers & rappers",
+      "referenceCount": 425
+    },
+    {
+      "id": "latin-music",
+      "title": "Latin music",
+      "referenceCount": 56
+    },
+    {
+      "id": "k-pop",
+      "title": "K-pop",
+      "referenceCount": 134
+    },
+    {
+      "id": "virtual-singers",
+      "title": "Virtual singers",
+      "referenceCount": 10
+    },
+    {
+      "id": "famous-people",
+      "title": "Famous people",
+      "referenceCount": 329
+    },
+    {
+      "id": "instruments",
+      "title": "Instruments",
+      "referenceCount": 3
+    },
+    {
+      "id": "other",
+      "title": "Other",
+      "referenceCount": 27
+    }
+  ],
+  "entries": [
+    {
+      "id": "abyss",
+      "title": "Abyss",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified",
+      "candidateBinding": "CharacterVoice.ABYSS",
+      "note": "Independent approximation; not original site algorithm."
+    },
+    {
+      "id": "arcade",
+      "title": "Arcade",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "backtalk",
+      "title": "Backtalk",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "banshee",
+      "title": "Banshee",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "bleep",
+      "title": "Bleep",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "bullhorn",
+      "title": "Bullhorn",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "canyon",
+      "title": "Canyon",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "cathedral",
+      "title": "Cathedral",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "cavern",
+      "title": "Cavern",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "chime",
+      "title": "Chime",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "circuit",
+      "title": "Circuit",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "cockpit",
+      "title": "Cockpit",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "cyborg",
+      "title": "Cyborg",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "dread",
+      "title": "Dread",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "drive-thru",
+      "title": "Drive-thru",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "droid",
+      "title": "Droid",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "elder",
+      "title": "Elder",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "giant",
+      "title": "Giant",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "glitch",
+      "title": "Glitch",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "gloop",
+      "title": "Gloop",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "granite",
+      "title": "Granite",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "gremlin",
+      "title": "Gremlin",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "hacker",
+      "title": "Hacker",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "hall",
+      "title": "Hall",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "hallway",
+      "title": "Hallway",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "harmony",
+      "title": "Harmony",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "inferno",
+      "title": "Inferno",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "landline",
+      "title": "Landline",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "lark",
+      "title": "Lark",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "legion",
+      "title": "Legion",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "mainframe",
+      "title": "Mainframe",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "mantis",
+      "title": "Mantis",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "masked",
+      "title": "Masked",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "monotone",
+      "title": "Monotone",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "murmur",
+      "title": "Murmur",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "nebula",
+      "title": "Nebula",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "ogre",
+      "title": "Ogre",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "orbit",
+      "title": "Orbit",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "overlord",
+      "title": "Overlord",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "pixie",
+      "title": "Pixie",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "quaver",
+      "title": "Quaver",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "rivet",
+      "title": "Rivet",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "shower",
+      "title": "Shower",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "sprite",
+      "title": "Sprite",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "squeak",
+      "title": "Squeak",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "stadium",
+      "title": "Stadium",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "static",
+      "title": "Static",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "tinny",
+      "title": "Tinny",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "trio",
+      "title": "Trio",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "undersea",
+      "title": "Undersea",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "vinyl",
+      "title": "Vinyl",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "wah",
+      "title": "Wah",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "walkie",
+      "title": "Walkie",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "wireless",
+      "title": "Wireless",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "wobble",
+      "title": "Wobble",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "wraith",
+      "title": "Wraith",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "wyrm",
+      "title": "Wyrm",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "xenon",
+      "title": "Xenon",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "zombie",
+      "title": "Zombie",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "zorp",
+      "title": "Zorp",
+      "category": "effects",
+      "engine": "DSP",
+      "status": "implemented_host_tested_android_runtime_unverified"
+    },
+    {
+      "id": "venom",
+      "title": "Venom",
+      "category": "movies-tv",
+      "engine": "RVC",
+      "status": "candidate_android_unverified",
+      "candidateBinding": "CharacterVoice.VENOM_RVC",
+      "note": "Community VenomMovieV8; not verified identical to the site; private evaluation only pending rights review."
+    },
+    {
+      "id": "mr-krabs-community",
+      "title": "Mr. Krabs (community)",
+      "category": "cartoons",
+      "engine": "RVC",
+      "status": "pinned_source_pending_cpu_export_and_device_test"
+    },
+    {
+      "id": "minecraft-villager-community",
+      "title": "Minecraft Villager (community)",
+      "category": "games",
+      "engine": "RVC",
+      "status": "pinned_source_pending_cpu_export_and_device_test"
+    }
+  ]
+}

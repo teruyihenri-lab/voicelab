@@ -14,23 +14,24 @@ import kotlin.math.*
 
 /** Private evaluation of the community VenomMovieV8 model. No network or fallback.
  * Pipeline follows the CPU-tested research: ContentVec, RMVPE, pitch-conditioned RVC. */
-class RvcVoiceConverter(root: File, private val cancel: AtomicBoolean): AutoCloseable {
+class RvcVoiceConverter(root: File, private val cancel: AtomicBoolean, private val model:File=File(root,"venom.onnx"), private val sampleRate:Int=32000, private val targetHz:Double=85.0, private val speakerId:Long=0L): AutoCloseable {
     private val env=OrtEnvironment.getEnvironment()
     private val sessions=mutableListOf<OrtSession>()
     private val content:OrtSession
     private val pitch:OrtSession
     private val synth:OrtSession
     init {
-        fun load(name:String):OrtSession {
+        require(sampleRate in setOf(32000,40000,48000)&&targetHz in 40.0..450.0&&speakerId in 0..65535)
+        fun load(file:File):OrtSession {
             active()
-            val file=File(root,name); require(file.isFile){"RVC model missing: $name"}
+            require(file.isFile){"RVC model missing: ${file.name}"}
             return OrtSession.SessionOptions().use{ o ->
                 o.setIntraOpNumThreads(4);o.setInterOpNumThreads(1)
                 env.createSession(file.absolutePath,o).also{sessions.add(it)}
             }
         }
         try {
-            content=load("contentvec.onnx");pitch=load("rmvpe.onnx");synth=load("venom.onnx")
+            content=load(File(root,"contentvec.onnx"));pitch=load(File(root,"rmvpe.onnx"));synth=load(model)
             check(content.inputNames.contains("audio")&&content.outputNames.contains("unit12"))
             check(pitch.inputNames.containsAll(setOf("waveform","threshold"))&&pitch.outputNames.contains("pitchf"))
             check(synth.inputNames.containsAll(setOf("feats","p_len","pitch","pitchf","sid"))&&synth.outputNames.contains("audio"))
@@ -64,23 +65,24 @@ class RvcVoiceConverter(root: File, private val cancel: AtomicBoolean): AutoClos
         require(enc.shape.size==3&&enc.shape[0]==1L&&enc.shape[2]==768L&&enc.data.size==enc.shape[1].toInt()*768){"Unexpected ContentVec dimensions"}
         val n=min(enc.shape[1].toInt()*2,f0.size);require(n>100)
         val voiced=f0.take(n).filter{it in 50f..600f}.sorted()
-        val median=if(voiced.isEmpty())85.0 else voiced[voiced.size/2].toDouble()
-        val shift=(12.0*ln(85.0/median)/ln(2.0)).coerceIn(-12.0,12.0)*strength
+        val median=if(voiced.isEmpty())targetHz else voiced[voiced.size/2].toDouble()
+        val shift=(12.0*ln(targetHz/median)/ln(2.0)).coerceIn(-12.0,12.0)*strength
         val ratio=2.0.pow(shift/12.0)
         val fine=FloatArray(n){(f0[it].coerceAtLeast(0f)*ratio).toFloat()}
         val lo=1127.0*ln(1+50.0/700);val hi=1127.0*ln(1+1100.0/700)
         val coarse=LongArray(n){i-> if(fine[i]<=0f)1L else ((1127.0*ln(1+fine[i]/700.0)-lo)*254/(hi-lo)+1).coerceIn(1.0,255.0).roundToLong()}
         val feats=FloatArray(n*768){i->enc.data[((i/768)/2)*768+i%768]}
         val len=n.toLong()
-        val generated=run(synth,mapOf("feats" to floats(feats,1L,len,768L),"p_len" to longs(longArrayOf(len),1L),"pitch" to longs(coarse,1L,len),"pitchf" to floats(fine,1L,len),"sid" to longs(longArrayOf(0L),1L)),"audio").data
-        val end=min(generated.size-16000,16000+source.size*2)
-        require(end>16000){"RVC audio too short"}
-        val out=generated.copyOfRange(16000,end)
-        require(out.size>=source.size*2*.90){"RVC audio truncated"}
+        val generated=run(synth,mapOf("feats" to floats(feats,1L,len,768L),"p_len" to longs(longArrayOf(len),1L),"pitch" to longs(coarse,1L,len),"pitchf" to floats(fine,1L,len),"sid" to longs(longArrayOf(speakerId),1L)),"audio").data
+        val offset=sampleRate/2;val expected=(source.size.toDouble()*sampleRate/16000).roundToInt()
+        val end=min(generated.size-offset,offset+expected)
+        require(end>offset){"RVC audio too short"}
+        val out=generated.copyOfRange(offset,end)
+        require(out.size>=expected*.90){"RVC audio truncated"}
         val peak=out.maxOf{abs(it)};require(peak>1e-6f){"RVC produced silence"}
-        val gain=.86f/peak;val fade=min(out.size/2,320)
+        val gain=.86f/peak;val fade=min(out.size/2,sampleRate/100)
         for(i in out.indices){val g=min(1f,min(i.toFloat()/max(1,fade),(out.lastIndex-i).toFloat()/max(1,fade)));out[i]*=gain*g}
-        return MonoAudio(out,32000)
+        return MonoAudio(out,sampleRate)
     }
     override fun close(){sessions.asReversed().forEach{try{it.close()}catch(_:Exception){}};sessions.clear()}
 }

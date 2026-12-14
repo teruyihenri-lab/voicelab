@@ -1,4 +1,4 @@
-name: VoiceLab Character RVC Android 15 ARM64
+name: VoiceLab 1.4 offline APK and verified voice packs
 on:
   workflow_dispatch:
     inputs:
@@ -16,6 +16,7 @@ on:
       - 'core/**'
       - 'native/**'
       - 'scripts/**'
+      - 'research/voice-packs/**'
       - '*.gradle.kts'
       - 'gradle.properties'
 permissions:
@@ -27,13 +28,51 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+      - uses: actions/checkout@v4
+        with:
+          repository: w-okada/voice-changer
+          ref: 7e2ce5c4800010bbc7604968bd29b802534fac05
+          path: upstream-rvc
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Retrieve verified fresh speech test fixture
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.research_run || '49351756315' }}
+          name: venom-rvc-research-preview
+          path: .pack-test
+      - name: Prepare and test public local voice packs on CPU
+        env:
+          TORCH_FORCE_WEIGHTS_ONLY_LOAD: '1'
+          OMP_NUM_THREADS: '4'
+          MKL_NUM_THREADS: '4'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install --disable-pip-version-check numpy==1.26.4 scipy==1.15.3 onnx==1.18.0 onnxruntime==1.22.1
+          python research/voice-packs/export.py .pack-test/dry.wav
+          mkdir -p .build-cache
+          mv pack-work/contentvec.onnx pack-work/rmvpe.onnx .build-cache/
+          rm -rf pack-work upstream-rvc
+      - name: Retain small diagnostic report if pack preparation fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: VoiceLab-1.4-pack-failure-report
+          path: verified-packs/voice-pack-audit.json
+          if-no-files-found: warn
+          retention-days: 7
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
@@ -74,13 +113,16 @@ jobs:
           set -euo pipefail
           bash scripts/build-android.sh
           mkdir -p delivery
-          cp app/build/outputs/apk/debug/app-debug.apk delivery/Hanzi-VoiceLab-Character-v1.3-arm64.apk
-          cp evidence/apk-audit.json evidence/reference-host-audit.json evidence/character-host-audit.json delivery/
-          (cd delivery && sha256sum *.apk > SHA256SUMS)
+          cp app/build/outputs/apk/debug/app-debug.apk delivery/Hanzi-VoiceLab-Offline-v1.4-arm64.apk
+          cp evidence/apk-audit.json evidence/reference-host-audit.json evidence/character-host-audit.json evidence/local-effects-host-audit.json evidence/voice-pack-storage-audit.json delivery/
+          mkdir -p delivery/VoicePacks
+          cp verified-packs/*.zip verified-packs/*.wav verified-packs/voice-pack-audit.json delivery/VoicePacks/
+          cp docs/OFFLINE_VOICE_PACKS.md delivery/
+          (cd delivery && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
       - name: Upload signed offline APK
         uses: actions/upload-artifact@v4
         with:
-          name: Hanzi-VoiceLab-Character-v1.3-ARM64
+          name: Hanzi-VoiceLab-Offline-v1.4-ARM64-private-candidate
           path: delivery/
           compression-level: 0
           if-no-files-found: error

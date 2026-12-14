@@ -18,10 +18,21 @@ object RenderJob {
         fun active(){check(!cancel.get()){ "U anulua." }}
         val useReference=referenceMix&&!voiceOnly
         val rate=if(useReference)REFERENCE_RATE else OUTPUT_RATE
-        var converter:RvcVoiceConverter?=null
-        fun effect(input:MonoAudio,profile:CharacterVoice):MonoAudio {
-            if(profile!=CharacterVoice.VENOM_RVC||characterStrength==0.0)return CharacterVoiceEngine.transform(input,profile,characterStrength)
-            if(converter==null){progress(0,"Po hap modelet offline RVC…");converter=RvcVoiceConverter(ModelStore.ensureFolder(context,"rvc",cancel){progress(0,it)},cancel)}
+        var converter:RvcVoiceConverter?=null;var converterId:String?=null
+        val packs=VoicePacks.installed(File(context.filesDir,"voice-packs")).associateBy{it.id}
+        var rvcRoot:File?=null
+        fun effect(input:MonoAudio,segment:Segment):MonoAudio {
+            val pack=segment.voicePackId?.let{requireNotNull(packs[it]){"Voice pack missing: $it"}}
+            if(characterStrength==0.0)return input
+            if(pack==null&&segment.character!=CharacterVoice.VENOM_RVC)return CharacterVoiceEngine.transform(input,segment.character,characterStrength)
+            val key=pack?.id?:"venom"
+            if(converter==null||converterId!=key){
+                converter?.close();converter=null;converterId=null;active()
+                progress(0,"Po hap modelin lokal RVC: ${pack?.title?:"Venom"}")
+                val base=rvcRoot?:ModelStore.ensureFolder(context,"rvc",cancel){progress(0,it)}.also{rvcRoot=it}
+                converter=if(pack==null)RvcVoiceConverter(base,cancel)else RvcVoiceConverter(base,cancel,pack.model,pack.sampleRate,pack.targetPitchHz,pack.speakerId)
+                converterId=key
+            }
             return requireNotNull(converter).convert(input,characterStrength)
         }
         try{
@@ -38,8 +49,8 @@ object RenderJob {
                         val p=Presets.get(s.presetId)
                         // Pocket research used native speed (1.0); the original mix did not retime speech.
                         val speed=(if(useReference||voiceOnly)controls.speed else p.speed*controls.speed).coerceIn(.7f,1.3f)
-                        val voice=effect(speech.synthesize(s.text,s.sid,speed),s.character);active()
-                        val secondary=s.layerSid?.let{sid->active();if(sid==s.sid)voice else effect(speech.synthesize(s.text,sid,speed),s.character)}
+                        val voice=effect(speech.synthesize(s.text,s.sid,speed),s);active()
+                        val secondary=s.layerSid?.let{sid->active();if(sid==s.sid)voice else effect(speech.synthesize(s.text,sid,speed),s)}
                         active()
                         if(voiceOnly){
                             writer.write(CharacterVoiceEngine.dryStereo(voice,secondary,controls.pitchSemitones));if(i<plan.segments.lastIndex)writer.gap(if(plan.segments[i+1].role==s.role)150 else 250)

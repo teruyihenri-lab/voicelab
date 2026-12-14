@@ -11,3 +11,10 @@ evidence/*.apk
 *.keystore
 
 .rvc-prepared/
+
+pack-work/
+verified-packs/
+.pack-test/
+upstream-rvc/
+delivery/
+__pycache__/

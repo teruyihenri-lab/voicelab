@@ -1,0 +1,28 @@
+{
+  "date": "2026-12-14",
+  "scope": "host Kotlin/JVM core and mock archive fixtures",
+  "status": "PASS",
+  "checks": [
+    "complete core compilation",
+    "install and metadata round trip",
+    "duplicate ID refusal",
+    "incorrect model hash refusal",
+    "path traversal refusal",
+    "unknown category refusal",
+    "unsupported sample rate refusal",
+    "unexpected ZIP member refusal",
+    "ZIP slip refusal",
+    "simulated inference failure rollback",
+    "cancellation rollback",
+    "corrupt model length hidden"
+  ],
+  "tested_blobs": {
+    "VoicePacks": "0760e88a01aaa36cd0fddbd7ce1594c113034903",
+    "smoke": "6e94ddba88145f123f2f380779771b7452257843"
+  },
+  "limitations": [
+    "Mock archive tests do not test neural inference",
+    "Android compile and device execution pending",
+    "New community model acquisition/export not yet executed"
+  ]
+}

@@ -9,7 +9,7 @@ object Voices {
     val pocket = listOf(Voice(0,"Reference A · Intimate"),Voice(1,"Reference B · Authority"),Voice(2,"Reference C · Wide"))
     fun list(lang:Language)=when(lang){Language.POCKET->pocket;Language.EN->english;Language.SQ->listOf(Voice(0,"Edon"))}
 }
-data class Segment(val text:String,val role:String,val sid:Int,val presetId:String,val reason:String,val layerSid:Int?=null,val character:CharacterVoice=CharacterVoice.NONE)
+data class Segment(val text:String,val role:String,val sid:Int,val presetId:String,val reason:String,val layerSid:Int?=null,val character:CharacterVoice=CharacterVoice.NONE,val voicePackId:String?=null)
 data class ScriptPlan(val language:Language,val segments:List<Segment>) {
     val voices:Int get()=segments.flatMap{listOfNotNull(it.sid,it.layerSid)}.distinct().size
     val layers:Int get()=segments.count{it.layerSid!=null}
