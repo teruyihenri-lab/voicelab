@@ -6,8 +6,8 @@ android {
         applicationId = "com.hanzi.voicelab.character"
         minSdk = 29
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.4.0-offline-voice-packs-candidate"
+        versionCode = 6
+        versionName = "1.5.0-selective-library-candidate"
         ndk { abiFilters += "arm64-v8a" }
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }

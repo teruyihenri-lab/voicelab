@@ -33,17 +33,19 @@ class MainActivity:Activity(){
     private lateinit var format:Spinner;private lateinit var outro:Spinner;private lateinit var custom:LinearLayout;private val settings=linkedMapOf<String,SeekBar>();private lateinit var exports:LinearLayout
     private val worker=Executors.newSingleThreadExecutor();private var cancel=AtomicBoolean(false);private var busy=false;private var destroyed=false
     private var installedPacks:List<VoicePack> = emptyList();private lateinit var importPacks:Button
+    private var listings:List<VoiceListing> = emptyList();private lateinit var libraryPacks:Button
     private var plan:ScriptPlan?=null;private var result:RenderResult?=null;private var player:MediaPlayer?=null
     private val kbps=listOf(128,192,256,320);private val outroSeconds=listOf(0,3,6)
     override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState)
         installedPacks=VoicePacks.installed(File(filesDir,"voice-packs"))
+        listings=loadCatalogue()
         window.statusBarColor=bg;window.navigationBarColor=bg;window.decorView.systemUiVisibility=0
         val sc=ScrollView(this).apply{isFillViewport=true;setBackgroundColor(bg);clipToPadding=false}
         root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(18),dp(18),dp(18),dp(28))};sc.addView(root);setContentView(sc)
         sc.setOnApplyWindowInsetsListener{v,insets->if(android.os.Build.VERSION.SDK_INT>=30){val system=insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout());v.setPadding(system.left,system.top,system.right,system.bottom)};insets}
         val header=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL}
         val mark=text("≋",34,accent,true).apply{gravity=Gravity.CENTER;background=rounded(panel,18);layoutParams=LinearLayout.LayoutParams(dp(54),dp(54))};header.addView(mark)
-        val h=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(12),0,0,0)};h.addView(text("HANZI",26,fg,true));h.addView(text("VOICE LAB  /  OFFLINE PACKS 1.4",11,muted,true));header.addView(h);root.addView(header);space(root,12)
+        val h=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(12),0,0,0)};h.addView(text("HANZI",26,fg,true));h.addView(text("VOICE LAB  /  VOICE LIBRARY 1.5",11,muted,true));header.addView(h);root.addView(header);space(root,12)
         root.addView(text("●  OFFLINE  •  Tekst → miks → MP3",13,accent,true));space(root,18)
         val input=card("01   WRITE TEXT","Shkruaj narracionin ose dialogun.")
         script=EditText(this).apply{setTextColor(fg);setHintTextColor(muted);hint="Narrator: The night was silent.\nAlex: Did you hear that?\nMia: It was only the wind.";textSize=16f;gravity=Gravity.TOP or Gravity.START;minLines=6;maxLines=12;inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES;setPadding(dp(14),dp(12),dp(14),dp(12));background=rounded(bg,12,stroke);filters=arrayOf(InputFilter.LengthFilter(ScriptDirector.MAX_CHARS))}
@@ -52,8 +54,9 @@ class MainActivity:Activity(){
         lang=selector(Language.entries.map{it.label});field(settingsCard,"Gjuha",lang)
         voice=selector(Voices.pocket.map{it.name});field(settingsCard,"Zëri bazë",voice);voice.setSelection(0)
         characterPicker=addCharacterPicker(settingsCard,VoiceChoice(CharacterVoice.NONE)){if(::planText.isInitialized)invalidatePlan()}
-        settingsCard.addView(text("60 local DSP effects + Venom. Import compatible offline RVC voice packs without reinstalling the APK. Only installed voices are selectable.",12,muted));space(settingsCard,8)
+        settingsCard.addView(text("Shkarko vetëm zërin që do. Pas importit dhe testit lokal, punon offline. Katalogu përditësohet pa APK tjetër.",12,muted));space(settingsCard,8)
         importPacks=button("Importo Voice Packs (.zip)",false){choosePacks()};settingsCard.addView(importPacks)
+        libraryPacks=button("Biblioteka e zërave / Shkarko",false){showVoiceLibrary()};settingsCard.addView(libraryPacks)
         settingsCard.addView(button("Kategoritë / zërat e instaluar",false){showCategories()})
         voiceOnly=Switch(this).apply{text="Vetëm zëri (pa muzikë)";setTextColor(fg);isChecked=false;textSize=14f};settingsCard.addView(voiceOnly)
         referenceMix=Switch(this).apply{text="Original Cold Voice Mix";setTextColor(fg);isChecked=true;textSize=14f};settingsCard.addView(referenceMix)
@@ -132,17 +135,110 @@ class MainActivity:Activity(){
         }
         cat.onItemSelectedListener=listener;fx.onItemSelectedListener=listener;return picker
     }
+    private fun catalogueFile()=android.util.AtomicFile(File(filesDir,"voice-catalog.tsv"))
+    private fun loadCatalogue():List<VoiceListing>{
+        val builtIn=runCatching{assets.open("voice-catalog.tsv").use{VoiceCatalogue.read(it)}}.getOrDefault(emptyList())
+        val local=runCatching{catalogueFile().openRead().use{VoiceCatalogue.read(it)}}.getOrDefault(emptyList())
+        return VoiceCatalogue.merge(builtIn,local)
+    }
+    private fun chooseCatalogue(){
+        if(busy)return
+        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply{addCategory(Intent.CATEGORY_OPENABLE);type="*/*"},1402)
+    }
+    private fun importCatalogue(uri:android.net.Uri){
+        if(busy)return
+        cancel=AtomicBoolean(false);val token=cancel;val previous=listings
+        setBusy(true);status.text="Po kontrolloj katalogun..."
+        worker.execute{
+            var merged:List<VoiceListing>?=null;var error:String?=null
+            try{
+                val fresh=contentResolver.openInputStream(uri).use{VoiceCatalogue.read(requireNotNull(it))}
+                require(fresh.isNotEmpty()){"Katalogu është bosh"}
+                val next=VoiceCatalogue.merge(previous,fresh);check(!token.get()){"U anulua."}
+                val store=catalogueFile();val output=store.startWrite()
+                try{output.write(VoiceCatalogue.encode(next));store.finishWrite(output)}catch(t:Throwable){store.failWrite(output);throw t}
+                merged=next
+            }catch(t:Throwable){error=t.message?:t.javaClass.simpleName}
+            runOnUiThread{if(!destroyed){merged?.let{listings=it};setBusy(false);status.text=error?.let{"Importi i katalogut: $it"}?:"Katalogu u përditësua: ${listings.size} paketa. APK-ja nuk ndryshoi."}}
+        }
+    }
+    private data class LibraryRow(val title:String,val category:String,val profile:CharacterVoice?=null,val pack:VoicePack?=null,val listing:VoiceListing?=null){
+        val label:String get()=title+"  •  "+when{pack!=null->"Instaluar";profile!=null->"Në APK";listing!=null&&listing.isAvailable()->"Shkarko · ${"%.1f".format(java.util.Locale.US,listing.modelBytes/1000000.0)} MB";else->"Link i skaduar"}
+    }
+    private fun libraryRows():List<LibraryRow>{
+        val builtIn=CharacterVoice.entries.filter{it!=CharacterVoice.NONE}.map{LibraryRow(it.title,it.category,profile=it)}
+        val installed=installedPacks.map{p->LibraryRow(p.title,p.category,pack=p,listing=listings.firstOrNull{it.id==p.id})}
+        val available=listings.filter{e->installedPacks.none{it.id==e.id}}.map{LibraryRow(it.title,it.category,listing=it)}
+        return (builtIn+installed+available).sortedWith(compareBy<LibraryRow>{VoicePacks.categories.indexOf(it.category)}.thenBy{it.title.lowercase()})
+    }
+    private fun showVoiceLibrary(){
+        if(busy)return
+        val rows=libraryRows()
+        val panelView=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(18),dp(10),dp(18),dp(4))}
+        val summary=text("Paketa CPU të testuara, jo të certifikuara identike me origjinalin.",12,muted)
+        panelView.addView(summary);space(panelView,8)
+        val categories=listOf("Të gjitha")+VoicePacks.categories;val group=selector(categories);panelView.addView(group)
+        val search=EditText(this).apply{hint="Kërko zërin";setTextColor(fg);setHintTextColor(muted);setSingleLine(true);inputType=InputType.TYPE_CLASS_TEXT}
+        panelView.addView(search);val list=ListView(this);panelView.addView(list,LinearLayout.LayoutParams(-1,dp(360)))
+        var shown:List<LibraryRow> = emptyList()
+        fun refresh(){
+            val cat=categories[group.selectedItemPosition.coerceIn(0,categories.lastIndex)]
+            val q=search.text.toString().trim()
+            shown=rows.filter{(cat=="Të gjitha"||it.category==cat)&&(q.isEmpty()||it.title.contains(q,ignoreCase=true))}
+            list.adapter=object:ArrayAdapter<String>(this,android.R.layout.simple_list_item_1,shown.map{it.label}){
+                override fun getView(p:Int,v:View?,g:android.view.ViewGroup):View=super.getView(p,v,g).apply{(this as? TextView)?.setTextColor(fg)}
+            }
+            summary.text="${shown.size} rezultate · ${listings.size} paketa në katalog · ${installedPacks.size} të importuara"
+        }
+        group.onItemSelectedListener=object:AdapterView.OnItemSelectedListener{override fun onNothingSelected(parent:AdapterView<*>?){};override fun onItemSelected(parent:AdapterView<*>?,view:View?,position:Int,id:Long){refresh()}}
+        search.addTextChangedListener(object:TextWatcher{override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){};override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){refresh()};override fun afterTextChanged(s:Editable?){} })
+        val dialog=AlertDialog.Builder(this).setTitle("Voice Library").setView(panelView).setNegativeButton("Mbyll",null).setNeutralButton("Importo katalog"){_,_->chooseCatalogue()}.setPositiveButton("Importo ZIP"){_,_->choosePacks()}.create()
+        list.setOnItemClickListener{_,_,position,_->shown.getOrNull(position)?.let{dialog.dismiss();showLibraryRow(it)}}
+        dialog.show();refresh()
+    }
+    private fun useLibraryChoice(choice:VoiceChoice){
+        refreshPicker(characterPicker,choice);invalidatePlan();status.text="Zëri i zgjedhur: ${choice.title}"
+    }
+    private fun showLibraryRow(row:LibraryRow){
+        if(busy)return
+        row.profile?.let{useLibraryChoice(VoiceChoice(it));return}
+        row.pack?.let{pack->
+            AlertDialog.Builder(this).setTitle(pack.title).setMessage("Instaluar · ${"%.1f".format(java.util.Locale.US,pack.modelBytes/1000000.0)} MB\n${pack.category}\n${pack.license}\nGjenerim offline.").setNegativeButton("Mbyll",null).setPositiveButton("Përdor"){_,_->useLibraryChoice(VoiceChoice(CharacterVoice.NONE,pack))}.setNeutralButton("Fshi"){_,_->confirmRemove(pack)}.show()
+            return
+        }
+        val listing=row.listing?:return
+        val available=listing.isAvailable()
+        val detail="${listing.category}\nModeli: ${"%.1f".format(java.util.Locale.US,listing.modelBytes/1000000.0)} MB\nModel komuniteti; testuar në CPU, jo provë identiteti me origjinalin.\n"+(if(available)"Shfletuesi shkarkon vetëm ZIP-in e këtij zëri. Kthehu dhe importoje. GitHub privat mund të kërkojë hyrje në llogari." else "Lidhja ka skaduar. Importo një katalog të rifreskuar.")
+        val builder=AlertDialog.Builder(this).setTitle(listing.title).setMessage(detail).setNegativeButton("Mbyll",null).setNeutralButton("Importo ZIP"){_,_->choosePacks()}
+        if(available)builder.setPositiveButton("Shkarko"){_,_->
+            if(!listing.isAvailable()){status.text="Lidhja ka skaduar; importo katalog të ri.";return@setPositiveButton}
+            try{startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse(listing.url)).addCategory(Intent.CATEGORY_BROWSABLE));status.text="Pas shkarkimit, importo ZIP-in e zërit."}catch(t:Exception){status.text="Nuk u hap shfletuesi: ${t.message?:t.javaClass.simpleName}"}
+        }else builder.setPositiveButton("Importo katalog"){_,_->chooseCatalogue()}
+        builder.show()
+    }
+    private fun confirmRemove(pack:VoicePack){
+        if(busy)return
+        AlertDialog.Builder(this).setTitle("Fshi ${pack.title}?").setMessage("Fshihet vetëm ky model i importuar. Motori dhe zërat e tjerë nuk preken.").setNegativeButton("Anulo",null).setPositiveButton("Fshi"){_,_->
+            if(busy)return@setPositiveButton
+            val previous=characterPicker.selected()
+            val error=runCatching{VoicePacks.remove(File(filesDir,"voice-packs"),pack.id)}.exceptionOrNull()
+            installedPacks=VoicePacks.installed(File(filesDir,"voice-packs"))
+            val choice=if(previous.pack!=null&&installedPacks.none{it.id==previous.pack.id})VoiceChoice(CharacterVoice.NONE) else previous
+            refreshPicker(characterPicker,choice);invalidatePlan();status.text=error?.message?:"Modeli u fshi: ${pack.title}"
+        }.show()
+    }
     private fun showCategories(){if(busy)return
         val counts=VoicePacks.categories.map{cat->val base=when(cat){"Original voices"->Language.entries.sumOf{Voices.list(it).size};"Effects"->CharacterVoice.inCategory(cat).size;"Movies & TV"->1;else->0};val imported=installedPacks.count{it.category==cat};"$cat: ${base+imported} zëra/efekte lokale"}
         val detail=if(installedPacks.isEmpty())"Pa paketa të importuara." else installedPacks.joinToString("\n\n"){"${it.title} · ${it.category}\n${it.source}\n${it.license}"}
         AlertDialog.Builder(this).setTitle("Biblioteka offline").setMessage(counts.joinToString("\n")+"\n\n$detail\n\nKategoritë pa modele nuk janë të aktivizuara.").setPositiveButton("OK",null).show()
     }
-    private fun choosePacks(){if(busy)return;AlertDialog.Builder(this).setTitle("Import lokal").setMessage("Importo vetëm modele ONNX nga burime të besueshme, me leje përdorimi. Çdo paketë kontrollohet dhe testohet me zë real lokal para aktivizimit. Nuk ka shkarkime apo API online.").setNegativeButton("Anulo",null).setPositiveButton("Vazhdo"){_,_->startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply{addCategory(Intent.CATEGORY_OPENABLE);type="*/*";putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true)},1401)}.show()}
+    private fun choosePacks(){if(busy)return;AlertDialog.Builder(this).setTitle("Import lokal").setMessage("Importo vetëm modele ONNX nga burime të besueshme, me leje përdorimi. Çdo paketë kontrollohet dhe testohet me zë real lokal para aktivizimit. Shkarko vetëm paketën që do përmes bibliotekës; gjenerimi dhe testi janë lokalë.").setNegativeButton("Anulo",null).setPositiveButton("Vazhdo"){_,_->startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply{addCategory(Intent.CATEGORY_OPENABLE);type="*/*";putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true)},1401)}.show()}
     @Deprecated("Storage Access Framework result")
     override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){super.onActivityResult(requestCode,resultCode,data)
+        if(requestCode==1402){if(resultCode==RESULT_OK&&!busy)data?.data?.let{importCatalogue(it)};return}
         if(requestCode!=1401||resultCode!=RESULT_OK||data==null||busy)return
         val uris=(data.clipData?.let{clip->(0 until clip.itemCount).map{clip.getItemAt(it).uri}}?:listOfNotNull(data.data)).distinct();if(uris.isEmpty())return
-        stopPlayback();cancel=AtomicBoolean(false);val token=cancel;setBusy(true);status.text="Po verifikoj Voice Packs…"
+        stopPlayback();cancel=AtomicBoolean(false);val token=cancel;val expectedListings=listings;setBusy(true);status.text="Po verifikoj Voice Packs…"
         worker.execute{val failures=mutableListOf<String>();var count=0;var last:VoicePack?=null
             try{
                 fun active(){check(!token.get()){ "U anulua." }}
@@ -150,6 +246,7 @@ class MainActivity:Activity(){
                 val base=ModelStore.ensureFolder(applicationContext,"rvc",token){msg->runOnUiThread{if(!destroyed)status.text=msg}}
                 for((i,uri) in uris.withIndex()){active();runOnUiThread{if(!destroyed){status.text="Voice pack ${i+1}/${uris.size} · test lokal";progress.progress=i*100/uris.size}}
                     try{last=contentResolver.openInputStream(uri).use{input->VoicePacks.install(requireNotNull(input),File(filesDir,"voice-packs"),::active){pack->
+                        VoiceCatalogue.verify(pack,expectedListings)
                         RvcVoiceConverter(base,token,pack.model,pack.sampleRate,pack.targetPitchHz,pack.speakerId).use{converter->
                             val y=converter.convert(sample,1.0);require(y.rate==pack.sampleRate&&y.samples.isNotEmpty()&&y.samples.all{it.isFinite()});require(y.samples.any{kotlin.math.abs(it)>.01f}){"Silent model output"}
                         }
@@ -185,7 +282,7 @@ class MainActivity:Activity(){
     private fun editPlan(){if(busy)return;if(plan==null)showPlan();val current=plan?:return;val items=current.segments.mapIndexed{i,s->"${i+1}. ${s.role} · ${Voices.list(current.language).first{it.sid==s.sid}.name} · ${Presets.get(s.presetId).title} · ${s.voicePackId?.let{id->installedPacks.firstOrNull{it.id==id}?.title?:"Missing pack"}?:s.character.title}${if(s.layerSid!=null)" + layer" else ""}\n${s.text.take(95)}"};AlertDialog.Builder(this).setTitle("Segmentet (${items.size})").setItems(items.toTypedArray()){_,i->editSegment(i)}.setNegativeButton("Mbyll",null).show()}
     private fun editSegment(index:Int){val p=plan?:return;val seg=p.segments[index];val v=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(20),dp(10),dp(20),dp(10));addView(text(seg.text,14,fg))};val voices=Voices.list(p.language);val vs=selector(voices.map{it.name});vs.setSelection(voices.indexOfFirst{it.sid==seg.sid});field(v,"Zëri",vs);val choices=presetChoices().filter{it.id!="cinematic_director"};val ps=selector(choices.map{it.title});ps.setSelection(choices.indexOfFirst{it.id==seg.presetId}.coerceAtLeast(0));field(v,"Miksimi",ps);val ls=selector(listOf("Pa shtresë")+voices.map{it.name});ls.setSelection(if(seg.layerSid==null)0 else voices.indexOfFirst{it.sid==seg.layerSid}+1);field(v,"Zëri dytësor",ls);val fx=addCharacterPicker(v,VoiceChoice(seg.character,installedPacks.firstOrNull{it.id==seg.voicePackId})){}
         AlertDialog.Builder(this).setTitle("Segmenti ${index+1}").setView(v).setPositiveButton("Ruaj"){_,_->val changed=p.segments.toMutableList();changed[index]=seg.copy(sid=voices[vs.selectedItemPosition].sid,presetId=choices[ps.selectedItemPosition].id,reason="manual override",layerSid=if(ls.selectedItemPosition==0)null else voices[ls.selectedItemPosition-1].sid,character=fx.selected().profile,voicePackId=fx.selected().pack?.id);plan=p.copy(segments=changed);displayPlan()}.setNegativeButton("Anulo",null).show()}
-    private fun setBusy(value:Boolean){busy=value;listOf<View>(script,lang,voice,preset,characterPicker.category,characterPicker.voice,importPacks,voiceOnly,referenceMix,auto,layering,analyse,gen,format,outro).forEach{it.isEnabled=!value};settings.values.forEach{it.isEnabled=!value};cancelBtn.visibility=if(value)View.VISIBLE else View.GONE;progress.visibility=if(value)View.VISIBLE else View.GONE;play.isEnabled=!value&&result!=null;save.isEnabled=!value&&result!=null}
+    private fun setBusy(value:Boolean){busy=value;listOf<View>(script,lang,voice,preset,characterPicker.category,characterPicker.voice,importPacks,libraryPacks,voiceOnly,referenceMix,auto,layering,analyse,gen,format,outro).forEach{it.isEnabled=!value};settings.values.forEach{it.isEnabled=!value};cancelBtn.visibility=if(value)View.VISIBLE else View.GONE;progress.visibility=if(value)View.VISIBLE else View.GONE;play.isEnabled=!value&&result!=null;save.isEnabled=!value&&result!=null}
     private fun startRender(){if(busy)return;val p=try{plan?:makePlan()}catch(e:Exception){status.text=e.message;return};plan=p;displayPlan();val mix=controls();val bitrate=kbps[format.selectedItemPosition];val end=outroSeconds[outro.selectedItemPosition];val useReference=referenceMix.isChecked;val dry=voiceOnly.isChecked;val fxStrength=settings.getValue("Character FX").progress/100.0
         stopPlayback();cancel=AtomicBoolean(false);val token=cancel;setBusy(true);progress.progress=0;status.text="Po përgatis…";getPreferences(MODE_PRIVATE).edit().putString("draft",script.text.toString()).apply()
         worker.execute{try{val r=RenderJob.generate(applicationContext,p,mix,bitrate,end,useReference,dry,fxStrength,token){percent,msg->runOnUiThread{if(!destroyed){progress.progress=percent;status.text=msg}}};runOnUiThread{if(!destroyed){result=r;setBusy(false);status.text="✓ MP3 i verifikuar · ${"%.1f".format(r.seconds)} s · ${r.voices} zëra";refreshLibrary()}}}catch(t:Throwable){runOnUiThread{if(!destroyed){setBusy(false);status.text=if(token.get())"Gjenerimi u anulua." else "Gabim: ${t.message?:t.javaClass.simpleName}"}}}}

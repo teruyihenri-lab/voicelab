@@ -36,6 +36,13 @@ object VoicePacks {
     fun installed(root:File):List<VoicePack> = root.listFiles()?.filter{it.isDirectory&&idPattern.matches(it.name)}?.mapNotNull{dir->
         runCatching {val p=parse(File(dir,"voice.properties"),File(dir,"voice.onnx"));require(p.id==dir.name&&p.model.isFile&&p.model.length()==p.modelBytes&&File(dir,".ready").readText()==p.sha256);p}.getOrNull()
     }?.sortedWith(compareBy<VoicePack>{categories.indexOf(it.category)}.thenBy{it.title.lowercase()}.thenBy{it.id})?:emptyList()
+    /** Remove only a selected installed pack. Never touch shared or bundled models. */
+    fun remove(root:File,id:String){
+        require(idPattern.matches(id)&&installed(root).any{it.id==id}){"Pack is not installed"}
+        val source=File(root,id);val tomb=File(root,".removed-"+java.util.UUID.randomUUID())
+        require(source.renameTo(tomb)){"Could not remove selected pack"}
+        require(tomb.deleteRecursively()){"Pack removed from library; some temporary files could not be deleted"}
+    }
     /** Never extract untrusted paths. Validate digest and actual inference before atomic publication. */
     fun install(input:InputStream,root:File,active:()->Unit={},validate:(VoicePack)->Unit):VoicePack {
         require(root.isDirectory||root.mkdirs());val temp=Files.createTempDirectory(root.toPath(),".import-").toFile()

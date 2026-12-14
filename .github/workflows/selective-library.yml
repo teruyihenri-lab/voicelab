@@ -1,0 +1,170 @@
+name: VoiceLab 1.5 selective downloads and standalone APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [bulk-voices-v1.4]
+    paths:
+      - '.github/workflows/selective-library.yml'
+      - 'scripts/selective-packs.py'
+      - 'app/src/main/java/com/hanzi/voicelab/MainActivity.kt'
+      - 'core/src/main/kotlin/com/hanzi/voicelab/core/VoiceCatalogue.kt'
+      - 'core/src/main/kotlin/com/hanzi/voicelab/core/VoicePacks.kt'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: voicelab-selective-library
+  cancel-in-progress: false
+jobs:
+  individual_packs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Retrieve previous CPU-tested packs (cloud runner only)
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49365351628
+          name: Hanzi-VoiceLab-Offline-v1.4-ARM64-private-candidate
+          path: .old-packs
+      - name: Retrieve two new CPU-tested packs
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49378212513
+          name: VoiceLab-bulk-voice-research
+          path: .new-packs
+      - name: Revalidate four archives and split individual downloads
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/selective-packs.py split .old-packs/VoicePacks .new-packs/verified-packs
+          rm -rf .old-packs .new-packs
+      - uses: actions/upload-artifact@v4
+        id: krabs
+        with:
+          name: VoicePack-Mr-Krabs
+          path: split/mr-krabs-community/
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        id: villager
+        with:
+          name: VoicePack-Minecraft-Villager
+          path: split/minecraft-villager-community/
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        id: narrator
+        with:
+          name: VoicePack-French-Narrator
+          path: split/french-narrator-community/
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        id: gary
+        with:
+          name: VoicePack-Gary-the-Snail
+          path: split/gary-the-snail-community/
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+      - name: Generate catalogue from the actual artifact IDs
+        shell: bash
+        run: |
+          set -euo pipefail
+          python scripts/selective-packs.py catalogue "${{ steps.krabs.outputs.artifact-id }}" "${{ steps.villager.outputs.artifact-id }}" "${{ steps.narrator.outputs.artifact-id }}" "${{ steps.gary.outputs.artifact-id }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VoiceLab-Voice-Catalogue
+          path: catalogue/voice-catalog.tsv
+          retention-days: 7
+          if-no-files-found: error
+  apk:
+    needs: individual_packs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: actions/download-artifact@v4
+        with:
+          name: VoiceLab-Voice-Catalogue
+          path: app/src/main/assets
+      - name: Prepare Android SDK and NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          MANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$MANAGER" ]]; then
+            MANAGER="$(find "$SDK/cmdline-tools" -type f -name sdkmanager | sort -V | tail -n 1)"
+          fi
+          test -x "$MANAGER"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          echo "$(dirname "$MANAGER")" >> "$GITHUB_PATH"
+          (set +o pipefail; yes | "$MANAGER" --sdk_root="$SDK" --licenses)
+          "$MANAGER" --sdk_root="$SDK" 'platforms;android-35' 'build-tools;35.0.0' 'ndk;28.1.13356709'
+      - name: Retrieve existing bundled Venom synthesizer
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49351756315
+          name: venom-rvc-synth-onnx
+          path: .rvc-prepared
+      - name: Compile and statically audit standalone library APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash scripts/build-android.sh
+          python - <<'PY'
+          from pathlib import Path
+          import zipfile, json
+          apk=Path('app/build/outputs/apk/debug/app-debug.apk')
+          catalogue=Path('app/src/main/assets/voice-catalog.tsv').read_bytes()
+          with zipfile.ZipFile(apk) as z:
+              assert z.read('assets/voice-catalog.tsv') == catalogue
+              assert not any('/voice-packs/' in n or 'mr-krabs-community' in n or 'minecraft-villager-community' in n or 'french-narrator-community' in n or 'gary-the-snail-community' in n for n in z.namelist())
+          p=Path('evidence/apk-audit.json')
+          audit=json.loads(p.read_text())
+          assert audit['internet_permission'] is False
+          audit.update(catalogue_entries=len(catalogue.decode().splitlines())-1,individual_packs_embedded=0,catalogue_import_without_reinstall=True,external_browser_download=True)
+          p.write_text(json.dumps(audit,indent=2)+'\n')
+          print('SELECTIVE LIBRARY STATIC PASS; actual Android device still untested')
+          PY
+          mkdir -p selective-delivery
+          cp app/build/outputs/apk/debug/app-debug.apk selective-delivery/Hanzi-VoiceLab-1.5-arm64.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hanzi-VoiceLab-1.5-ARM64-selective-library-candidate
+          path: selective-delivery/Hanzi-VoiceLab-1.5-arm64.apk
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VoiceLab-1.5-static-audit
+          path: evidence/apk-audit.json
+          retention-days: 7
+          if-no-files-found: error
