@@ -1,0 +1,77 @@
+{
+  "date": "2026-12-14",
+  "source_apk": {
+    "run": 49383521833,
+    "artifact": 16806730998,
+    "sha256": "696b5d0c7c5beff559487e0b103b93565e7012629dc450c1ea49f79d9be93c00"
+  },
+  "modular_run": 49387569748,
+  "split_job": 152002675515,
+  "split_job_conclusion": "success",
+  "model_files": 756,
+  "all_model_source_hashes_verified": true,
+  "all_seven_component_installs_and_removals": "PASS in JVM using actual original payload",
+  "direct_download_import": {
+    "artifact": 16805723795,
+    "component": "coldmix",
+    "result": "PASS on JVM with actual GitHub ZIP_STORED data descriptors; exact embedded manifest"
+  },
+  "packages": [
+    {
+      "id": "kokoro",
+      "artifact": 16807945545,
+      "archive_bytes": 401299770,
+      "files": 377,
+      "payload_bytes": 401239297
+    },
+    {
+      "id": "sq",
+      "artifact": 16807112924,
+      "archive_bytes": 81566878,
+      "files": 359,
+      "payload_bytes": 81508999
+    },
+    {
+      "id": "pocket",
+      "artifact": 16807447461,
+      "archive_bytes": 199056918,
+      "files": 12,
+      "payload_bytes": 199055115
+    },
+    {
+      "id": "contentvec",
+      "artifact": 16807567357,
+      "archive_bytes": 378550438,
+      "files": 1,
+      "payload_bytes": 378550151
+    },
+    {
+      "id": "rmvpe",
+      "artifact": 16807217796,
+      "archive_bytes": 362003446,
+      "files": 1,
+      "payload_bytes": 362003174
+    },
+    {
+      "id": "venom",
+      "artifact": 16807377490,
+      "archive_bytes": 112753817,
+      "files": 1,
+      "payload_bytes": 112753545
+    },
+    {
+      "id": "coldmix",
+      "artifact": 16805723795,
+      "archive_bytes": 38201586,
+      "files": 5,
+      "payload_bytes": 38200708
+    }
+  ],
+  "catalogue_artifact": 16807562314,
+  "optional_community_pack_links": 17,
+  "link_expiry": "2026-12-20T20:41:53Z",
+  "native_binaries_extracted": 5,
+  "model_quantization_changed": false,
+  "android_execution": "NOT_TESTED",
+  "apk_engine_static_audit": "pending at checkpoint"
+}
