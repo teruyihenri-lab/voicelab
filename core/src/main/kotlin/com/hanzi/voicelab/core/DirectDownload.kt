@@ -16,11 +16,12 @@ object DirectDownload {
     private val browserArtifact = Regex(REPO + "/actions/runs/[0-9]+/artifacts/([0-9]+)")
     private val apiArtifact = Regex("/repos" + REPO + "/actions/artifacts/([0-9]+)/zip")
     private val release = Regex(REPO + "/releases/download/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+")
-    private val accessToken = Regex("(github_pat_|ghp_|ghs_)[A-Za-z0-9_]{20,250}")
     class AuthorizationRequired : IOException("GitHub requires Actions: read access for this download.")
     class DownloadFailed(message:String) : IOException(message)
 
-    fun validToken(token:String) = accessToken.matches(token)
+    // GitHub credentials are opaque; do not assume prefixes or fixed lengths.
+    // Reject whitespace/control characters and bound the HTTP header size.
+    fun validToken(token:String) = token.length in 16..8192 && token.all{it in '!'..'~'}
     fun endpoint(raw:String):URI {
         require(raw.length<=2048){"Download link is too long"}
         val u=URI(raw)

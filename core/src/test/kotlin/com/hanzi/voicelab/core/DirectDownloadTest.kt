@@ -39,6 +39,13 @@ class DirectDownloadTest {
             assertEquals(1,f.requests.size)
         }
     }
+    @Test fun opaqueTokenFormatAndHeaderSafety(){
+        assertTrue(DirectDownload.validToken("opaque.workflow."+"a".repeat(512)))
+        assertFalse(DirectDownload.validToken("bad\r\nAuthorization: other"))
+        assertFalse(DirectDownload.validToken("a".repeat(8193)))
+        assertFalse(DirectDownload.validToken("short"))
+        assertFalse(DirectDownload.validToken("some token with spaces"))
+    }
     @Test fun authAndExpired(){
         for(code in listOf(401,403,404)){
             val f=Fake(listOf(Reply(code)))
