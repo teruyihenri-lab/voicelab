@@ -1,0 +1,11 @@
+.gradle/
+**/build/
+.build-cache/
+local.properties
+app/libs/*.aar
+app/src/main/assets/models/
+app/src/main/assets/notices/
+app/src/main/jniLibs/
+evidence/*.apk
+*.jks
+*.keystore

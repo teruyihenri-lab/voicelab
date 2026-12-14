@@ -1,0 +1,29 @@
+plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
+android {
+    namespace = "com.hanzi.voicelab"
+    compileSdk = 35
+    defaultConfig {
+        applicationId = "com.hanzi.voicelab"
+        minSdk = 29
+        targetSdk = 35
+        versionCode = 1
+        versionName = "1.0.0-dev"
+        ndk { abiFilters += "arm64-v8a" }
+    }
+    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    kotlinOptions { jvmTarget = "17" }
+    androidResources { noCompress += listOf("onnx", "bin") }
+    packaging { jniLibs { useLegacyPackaging = false } }
+    buildTypes { release { isMinifyEnabled = false } }
+}
+dependencies {
+    implementation(project(":core"))
+    implementation(files("libs/sherpa-onnx.aar"))
+}
+// Do not permit a fake APK that has no offline model or encoder.
+tasks.named("preBuild") {
+    doFirst {
+        val required = listOf("libs/sherpa-onnx.aar", "src/main/jniLibs/arm64-v8a/libvoicemix_lame.so", "src/main/jniLibs/arm64-v8a/libmp3lame.so", "src/main/assets/models/manifest.sha256", "src/main/assets/models/kokoro/model.onnx", "src/main/assets/models/kokoro/voices.bin", "src/main/assets/models/kokoro/tokens.txt", "src/main/assets/models/sq/model.onnx", "src/main/assets/models/sq/tokens.txt")
+        required.forEach { check(file(it).isFile) { "Missing bundled asset: $it. Run scripts/build-android.sh" } }
+    }
+}

@@ -1,0 +1,112 @@
+package com.hanzi.voicelab
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.ContentValues
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.media.MediaPlayer
+import android.os.Bundle
+import android.provider.MediaStore
+import android.text.InputFilter
+import android.text.InputType
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.Gravity
+import android.view.View
+import android.view.WindowInsets
+import android.widget.*
+import com.hanzi.voicelab.core.*
+import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.roundToInt
+
+class MainActivity:Activity(){
+    private val bg=Color.parseColor("#0D111B");private val panel=Color.parseColor("#171F2E");private val stroke=Color.parseColor("#29374A")
+    private val fg=Color.parseColor("#F4F7FC");private val muted=Color.parseColor("#A8B5C9");private val accent=Color.parseColor("#A7F3D0")
+    private lateinit var root:LinearLayout;private lateinit var script:EditText;private lateinit var lang:Spinner;private lateinit var voice:Spinner;private lateinit var preset:Spinner
+    private lateinit var auto:Switch;private lateinit var analyse:Button;private lateinit var gen:Button;private lateinit var cancelBtn:Button;private lateinit var play:Button;private lateinit var save:Button
+    private lateinit var planText:TextView;private lateinit var countText:TextView;private lateinit var status:TextView;private lateinit var progress:ProgressBar
+    private lateinit var format:Spinner;private lateinit var outro:Spinner;private lateinit var custom:LinearLayout;private val settings=linkedMapOf<String,SeekBar>();private lateinit var exports:LinearLayout
+    private val worker=Executors.newSingleThreadExecutor();private var cancel=AtomicBoolean(false);private var busy=false;private var destroyed=false
+    private var plan:ScriptPlan?=null;private var result:RenderResult?=null;private var player:MediaPlayer?=null
+    private val kbps=listOf(128,192,256,320);private val outroSeconds=listOf(0,3,6)
+    override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState)
+        window.statusBarColor=bg;window.navigationBarColor=bg;window.decorView.systemUiVisibility=0
+        val sc=ScrollView(this).apply{isFillViewport=true;setBackgroundColor(bg);clipToPadding=false}
+        root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(18),dp(18),dp(18),dp(28))};sc.addView(root);setContentView(sc)
+        sc.setOnApplyWindowInsetsListener{v,insets->if(android.os.Build.VERSION.SDK_INT>=30){val system=insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout());v.setPadding(system.left,system.top,system.right,system.bottom)};insets}
+        val header=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL}
+        val mark=text("≋",34,accent,true).apply{gravity=Gravity.CENTER;background=rounded(panel,18);layoutParams=LinearLayout.LayoutParams(dp(54),dp(54))};header.addView(mark)
+        val h=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(12),0,0,0)};h.addView(text("HANZI",26,fg,true));h.addView(text("VOICE LAB  /  LOCAL STUDIO",11,muted,true));header.addView(h);root.addView(header);space(root,12)
+        root.addView(text("●  OFFLINE  •  Tekst → miks → MP3",13,accent,true));space(root,18)
+        val input=card("01   WRITE TEXT","Shkruaj narracionin ose dialogun.")
+        script=EditText(this).apply{setTextColor(fg);setHintTextColor(muted);hint="Narrator: The night was silent.\nAlex: Did you hear that?\nMia: It was only the wind.";textSize=16f;gravity=Gravity.TOP or Gravity.START;minLines=6;maxLines=12;inputType=InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES;setPadding(dp(14),dp(12),dp(14),dp(12));background=rounded(bg,12,stroke);filters=arrayOf(InputFilter.LengthFilter(ScriptDirector.MAX_CHARS))}
+        input.addView(script,LinearLayout.LayoutParams(-1,-2));space(input,8);countText=text("0 / ${ScriptDirector.MAX_CHARS}",12,muted);input.addView(countText)
+        val settingsCard=card("02   VOICE & MIX","Zgjidh gjuhën, zërin dhe miksimin.")
+        lang=selector(Language.entries.map{it.label});field(settingsCard,"Gjuha",lang)
+        voice=selector(Voices.english.map{it.name});field(settingsCard,"Zëri bazë",voice);voice.setSelection(17)
+        preset=selector(Presets.all.map{it.title});field(settingsCard,"Preset-i bazë",preset);preset.setSelection(1)
+        auto=Switch(this).apply{text="Text Recognition · automatik";setTextColor(fg);isChecked=true;textSize=14f};settingsCard.addView(auto);settingsCard.addView(text("Ndan folësit dhe zgjedh miksimet sipas strukturës dhe fjalëve kyçe. Nuk përdor model gjuhësor cloud.",12,muted));space(settingsCard,8)
+        analyse=button("Analizo tekstin",false){showPlan()};settingsCard.addView(analyse)
+        planText=text("Plani ende nuk është analizuar.",13,muted);space(settingsCard,8);settingsCard.addView(planText)
+        val edit=button("Shiko / ndrysho segmentet",false){editPlan()};settingsCard.addView(edit)
+        val advanced=card("03   MIXER","Kontrollet e efektit mbi preset-et.")
+        custom=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;visibility=View.GONE}
+        advanced.addView(button("Kontrollet e avancuara  ▾",false){custom.visibility=if(custom.visibility==View.VISIBLE)View.GONE else View.VISIBLE});advanced.addView(custom)
+        slider("Intensity",0,150,100,"%")
+        slider("Bass",0,200,100,"%")
+        slider("Reverb / space",0,200,100,"%")
+        slider("Music",0,200,100,"%")
+        slider("Speed",70,130,100,"%")
+        slider("Pitch",-5,5,0," st")
+        format=selector(kbps.map{"$it kbps · stereo MP3"});format.setSelection(2);field(advanced,"Cilësia MP3",format)
+        outro=selector(listOf("Pa outro","Dark Outro · 3 s","Dark Outro · 6 s"));field(advanced,"Fundi instrumental",outro)
+        val render=card("04   GENERATE","Gjenerim lokal në CPU. MP3 kontrollohet me dekodim.")
+        gen=button("▶   GENERATE MP3",true){startRender()};render.addView(gen)
+        progress=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply{max=100;visibility=View.GONE};render.addView(progress,LinearLayout.LayoutParams(-1,dp(8)).apply{topMargin=dp(12)})
+        status=text("Gati për tekstin tënd.",13,muted);space(render,8);render.addView(status)
+        cancelBtn=button("Anulo",false){cancel.set(true);status.text="Duke anuluar pas segmentit aktual…"}.apply{visibility=View.GONE};render.addView(cancelBtn)
+        val actions=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL}
+        play=button("▶  Dëgjo",false){togglePlayback()}.apply{isEnabled=false};save=button("Ruaj MP3",false){saveResult()}.apply{isEnabled=false}
+        actions.addView(play,LinearLayout.LayoutParams(0,-2,1f));actions.addView(save,LinearLayout.LayoutParams(0,-2,1f).apply{leftMargin=dp(8)});render.addView(actions)
+        val library=card("05   LIBRARY","Skedarët e eksportuar në aplikacion.");exports=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL};library.addView(exports);refreshLibrary()
+        val listener=object:android.widget.AdapterView.OnItemSelectedListener{override fun onNothingSelected(parent:AdapterView<*>?){};override fun onItemSelected(parent:AdapterView<*>?,view:View?,position:Int,id:Long){if(parent===lang){voice.adapter=adapter(Voices.list(language()).map{it.name});voice.setSelection(if(language()==Language.EN)17 else 0)};invalidatePlan()}}
+        lang.onItemSelectedListener=listener;voice.onItemSelectedListener=listener;preset.onItemSelectedListener=listener
+        auto.setOnCheckedChangeListener{_,_->invalidatePlan()}
+        script.addTextChangedListener(object:TextWatcher{override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){};override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){countText.text="${s?.length?:0} / ${ScriptDirector.MAX_CHARS}";invalidatePlan()};override fun afterTextChanged(s:Editable?){} })
+        script.setText(savedInstanceState?.getString("script")?:getPreferences(MODE_PRIVATE).getString("draft",""));lang.setSelection(savedInstanceState?.getInt("language")?:0)
+    }
+    private fun dp(v:Int)=(v*resources.displayMetrics.density).roundToInt()
+    private fun rounded(color:Int,r:Int,border:Int?=null)=GradientDrawable().apply{setColor(color);cornerRadius=dp(r).toFloat();border?.let{setStroke(dp(1),it)}}
+    private fun text(s:String,size:Int=14,color:Int=fg,bold:Boolean=false)=TextView(this).apply{text=s;textSize=size.toFloat();setTextColor(color);if(bold)setTypeface(Typeface.DEFAULT,Typeface.BOLD);setLineSpacing(dp(2).toFloat(),1f)}
+    private fun space(p:LinearLayout,h:Int){p.addView(View(this),LinearLayout.LayoutParams(1,dp(h)))}
+    private fun card(title:String,subtitle:String):LinearLayout=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;background=rounded(panel,18,stroke);setPadding(dp(15),dp(15),dp(15),dp(14));addView(text(title,15,fg,true));space(this,5);addView(text(subtitle,12,muted));space(this,12);root.addView(this,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(14)})}
+    private fun button(label:String,primary:Boolean,action:()->Unit)=Button(this).apply{text=label;isAllCaps=false;textSize=14f;setTextColor(if(primary)bg else accent);background=rounded(if(primary)accent else bg,12,if(primary)null else stroke);minHeight=dp(48);setPadding(dp(10),dp(10),dp(10),dp(10));layoutParams=LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(7)};setOnClickListener{action()}}
+    private fun adapter(labels:List<String>)=object:ArrayAdapter<String>(this,android.R.layout.simple_spinner_item,labels){override fun getView(p:Int,v:View?,g:android.view.ViewGroup):View=super.getView(p,v,g).apply{(this as? TextView)?.setTextColor(fg)};override fun getDropDownView(p:Int,v:View?,g:android.view.ViewGroup):View=super.getDropDownView(p,v,g).apply{setBackgroundColor(panel);(this as? TextView)?.setTextColor(fg)}}.apply{setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)}
+    private fun selector(labels:List<String>)=Spinner(this).apply{adapter=adapter(labels);background=rounded(bg,10,stroke);setPadding(dp(10),0,dp(10),0);minimumHeight=dp(48)}
+    private fun field(parent:LinearLayout,title:String,view:View){parent.addView(text(title,12,muted,true));space(parent,4);parent.addView(view,LinearLayout.LayoutParams(-1,-2));space(parent,10)}
+    private fun slider(name:String,min:Int,max:Int,initial:Int,suffix:String){val label=text("$name   $initial$suffix",13,fg,true);custom.addView(label);val s=SeekBar(this).apply{this.max=max-min;progress=initial-min;tag=min;setOnSeekBarChangeListener(object:SeekBar.OnSeekBarChangeListener{override fun onProgressChanged(sb:SeekBar?,p:Int,fromUser:Boolean){label.text="$name   ${p+min}$suffix"};override fun onStartTrackingTouch(sb:SeekBar?){};override fun onStopTrackingTouch(sb:SeekBar?){} })};settings[name]=s;custom.addView(s)}
+    private fun language()=Language.entries[lang.selectedItemPosition.coerceIn(0,Language.entries.lastIndex)]
+    private fun controls():MixControls {fun value(name:String)=settings.getValue(name).let{it.progress+(it.tag as Int)}.toDouble();return MixControls(value("Intensity")/100,value("Bass")/100,value("Reverb / space")/100,value("Music")/100,(value("Speed")/100).toFloat(),value("Pitch"))}
+    private fun invalidatePlan(){plan=null;if(::planText.isInitialized)planText.text="Analizo tekstin ose gjenero drejtpërdrejt."}
+    private fun makePlan():ScriptPlan=ScriptDirector.analyse(script.text.toString(),language(),auto.isChecked,Presets.all[preset.selectedItemPosition.coerceAtLeast(0)].id,Voices.list(language())[voice.selectedItemPosition.coerceIn(0,Voices.list(language()).lastIndex)].sid)
+    private fun showPlan(){if(busy)return;try{plan=makePlan();displayPlan()}catch(e:Exception){status.text=e.message;Toast.makeText(this,e.message,Toast.LENGTH_LONG).show()}}
+    private fun displayPlan(){plan?.let{planText.text="${it.segments.size} segmente  •  ${it.roles} role  •  ${it.voices} zëra  •  ${it.styles} miksime"+(if(it.language==Language.SQ&&it.roles>1)"\nShqip: vetëm një zë model, por efekte të ndryshme." else "")}}
+    private fun editPlan(){if(busy)return;if(plan==null)showPlan();val current=plan?:return;val items=current.segments.mapIndexed{i,s->"${i+1}. ${s.role} · ${Voices.list(current.language).first{it.sid==s.sid}.name} · ${Presets.get(s.presetId).title}\n${s.text.take(95)}"};AlertDialog.Builder(this).setTitle("Segmentet (${items.size})").setItems(items.toTypedArray()){_,i->editSegment(i)}.setNegativeButton("Mbyll",null).show()}
+    private fun editSegment(index:Int){val p=plan?:return;val seg=p.segments[index];val v=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(dp(20),dp(10),dp(20),dp(10));addView(text(seg.text,14,fg))};val voices=Voices.list(p.language);val vs=selector(voices.map{it.name});vs.setSelection(voices.indexOfFirst{it.sid==seg.sid});field(v,"Zëri",vs);val ps=selector(Presets.all.map{it.title});ps.setSelection(Presets.all.indexOfFirst{it.id==seg.presetId});field(v,"Miksimi",ps)
+        AlertDialog.Builder(this).setTitle("Segmenti ${index+1}").setView(v).setPositiveButton("Ruaj"){_,_->val changed=p.segments.toMutableList();changed[index]=seg.copy(sid=voices[vs.selectedItemPosition].sid,presetId=Presets.all[ps.selectedItemPosition].id,reason="manual override");plan=p.copy(segments=changed);displayPlan()}.setNegativeButton("Anulo",null).show()}
+    private fun setBusy(value:Boolean){busy=value;listOf<View>(script,lang,voice,preset,auto,analyse,gen,format,outro).forEach{it.isEnabled=!value};settings.values.forEach{it.isEnabled=!value};cancelBtn.visibility=if(value)View.VISIBLE else View.GONE;progress.visibility=if(value)View.VISIBLE else View.GONE;play.isEnabled=!value&&result!=null;save.isEnabled=!value&&result!=null}
+    private fun startRender(){if(busy)return;val p=try{plan?:makePlan()}catch(e:Exception){status.text=e.message;return};plan=p;displayPlan();val mix=controls();val bitrate=kbps[format.selectedItemPosition];val end=outroSeconds[outro.selectedItemPosition]
+        stopPlayback();cancel=AtomicBoolean(false);val token=cancel;setBusy(true);progress.progress=0;status.text="Po përgatis…";getPreferences(MODE_PRIVATE).edit().putString("draft",script.text.toString()).apply()
+        worker.execute{try{val r=RenderJob.generate(applicationContext,p,mix,bitrate,end,token){percent,msg->runOnUiThread{if(!destroyed){progress.progress=percent;status.text=msg}}};runOnUiThread{if(!destroyed){result=r;setBusy(false);status.text="✓ MP3 i verifikuar · ${"%.1f".format(r.seconds)} s · ${r.voices} zëra";refreshLibrary()}}}catch(t:Throwable){runOnUiThread{if(!destroyed){setBusy(false);status.text=if(token.get())"Gjenerimi u anulua." else "Gabim: ${t.message?:t.javaClass.simpleName}"}}}}
+    }
+    private fun togglePlayback(){val f=result?.file?:return;if(player?.isPlaying==true){player?.pause();play.text="▶  Vazhdo";return};if(player!=null){player?.start();play.text="Ⅱ  Ndal";return};try{player=MediaPlayer().apply{setDataSource(f.path);setOnCompletionListener{stopPlayback()};setOnErrorListener{_,_,_->stopPlayback();status.text="Gabim gjatë dëgjimit";true};prepare();start()};play.text="Ⅱ  Ndal"}catch(e:Exception){stopPlayback();status.text=e.message}}
+    private fun stopPlayback(){player?.release();player=null;if(::play.isInitialized)play.text="▶  Dëgjo"}
+    private fun saveResult(){val file=result?.file?:return;if(busy)return;setBusy(true);cancelBtn.visibility=View.GONE;status.text="Po ruaj MP3…";worker.execute{var uri:android.net.Uri?=null;try{val values=ContentValues().apply{put(MediaStore.Audio.Media.DISPLAY_NAME,file.name);put(MediaStore.Audio.Media.MIME_TYPE,"audio/mpeg");put(MediaStore.Audio.Media.RELATIVE_PATH,"Music/HanziVoiceLab");put(MediaStore.Audio.Media.IS_PENDING,1)};uri=contentResolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,values)?:error("Storage unavailable");contentResolver.openOutputStream(uri,"w").use{out->requireNotNull(out);file.inputStream().use{it.copyTo(out)}};contentResolver.update(uri,ContentValues().apply{put(MediaStore.Audio.Media.IS_PENDING,0)},null,null);runOnUiThread{if(!destroyed){setBusy(false);status.text="Ruajtur te Music/HanziVoiceLab"}}}catch(t:Throwable){uri?.let{contentResolver.delete(it,null,null)};runOnUiThread{if(!destroyed){setBusy(false);status.text="Ruajtja dështoi: ${t.message}"}}}}}
+    private fun refreshLibrary(){exports.removeAllViews();val files=File(filesDir,"exports").listFiles()?.filter{it.isFile&&it.extension=="mp3"&&!it.name.startsWith('.') }?.sortedByDescending{it.lastModified()}?:emptyList();if(files.isEmpty())exports.addView(text("Nuk ka ende audio.",13,muted));files.take(25).forEach{f->exports.addView(button("♪  ${f.name}   ·   ${f.length()/1024} KB",false){if(!busy){stopPlayback();result=RenderResult(f,0.0,0,0,0);play.isEnabled=true;save.isEnabled=true;status.text="Zgjedhur: ${f.name}";togglePlayback()}})}}
+    override fun onSaveInstanceState(outState:Bundle){super.onSaveInstanceState(outState);outState.putString("script",script.text.toString());outState.putInt("language",lang.selectedItemPosition)}
+    override fun onDestroy(){destroyed=true;cancel.set(true);stopPlayback();worker.shutdown();super.onDestroy()}
+}
