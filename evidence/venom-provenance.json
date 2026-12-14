@@ -1,0 +1,50 @@
+{
+  "status": "REAL_RVC_CPU_SPEECH_PASS",
+  "model": "community VenomMovieV8",
+  "exact_voicechange_model_confirmed": false,
+  "author_credit": "Homiebear / @Th4t-Ai-Guy",
+  "sources": [
+    {
+      "repository": "Homiebear/VenomMovieV8",
+      "path": "VenomMovieV8.zip",
+      "revision": "5d0f38cb172494414b8f0789a1801f6842ede599",
+      "sha256": "f7a0839cc2fb155b94ddf38ee535f6cb0d0847e486e70f9036cd6cb8c993d1b6",
+      "bytes": 80282269,
+      "license": "openrail",
+      "url": "https://huggingface.co/Homiebear/VenomMovieV8/resolve/5d0f38cb172494414b8f0789a1801f6842ede599/VenomMovieV8.zip"
+    },
+    {
+      "repository": "wok000/weights_gpl",
+      "path": "content-vec/contentvec-f.onnx",
+      "revision": "d1b578cfcdf944dd3910786f7604754c79234b36",
+      "sha256": "4b31ed3d95a568fab7952de923ff7f7d3d17128ea6fce69f665509d24c3156db",
+      "bytes": 378550151,
+      "license": "gpl-3.0",
+      "url": "https://huggingface.co/wok000/weights_gpl/resolve/d1b578cfcdf944dd3910786f7604754c79234b36/content-vec/contentvec-f.onnx"
+    },
+    {
+      "repository": "wok000/weights_gpl",
+      "path": "rmvpe/rmvpe_20231006.onnx",
+      "revision": "d1b578cfcdf944dd3910786f7604754c79234b36",
+      "sha256": "84f0586308e36157f75b77c8591bf636d6719c0c4ba95f8faf3df479e7566219",
+      "bytes": 362003174,
+      "license": "gpl-3.0",
+      "url": "https://huggingface.co/wok000/weights_gpl/resolve/d1b578cfcdf944dd3910786f7604754c79234b36/rmvpe/rmvpe_20231006.onnx"
+    }
+  ],
+  "sr": 32000,
+  "synth_sha256": "7a2aa80b300bb11aeeb89e61098a8e62ab43a8feec8da5032627152841f22d17",
+  "synth_bytes": 112753545,
+  "no_faiss_index": true,
+  "checkpoint_loading": "weights_only=True",
+  "exporter_commit": "7e2ce5c4800010bbc7604968bd29b802534fac05",
+  "license_review_for_redistribution": "required",
+  "test_text": "There is something lurking beneath the city. Tonight, it finally wakes.",
+  "source_f0_median_hz": 137.3199462890625,
+  "pitch_shift_semitones": -8.304077421039127,
+  "seconds": 3.72,
+  "converted_wav_sha256": "cb76f5d04fc820d180e1e5cae9f83422b2d2fb59de32f76fa654e7c8473e87b9",
+  "sample_rate": 32000,
+  "output_peak": 0.8600000143051147,
+  "source_audio": "fresh Pocket TTS in private build runner"
+}

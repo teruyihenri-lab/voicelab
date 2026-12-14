@@ -25,6 +25,14 @@ fetch kokoro.tar.bz2 60703707bc05ccd48d60e1eb723f38b07d6e474795a0b6a588d7220400e
 fetch sq.tar.bz2 2d7a3b3647a499ad40a28662edd5ff50eb8594ad7ace94a5d3525e280212bf99 "$BASE/tts-models/vits-piper-sq_AL-edon-medium.tar.bz2"
 fetch pocket.tar.bz2 f4da7c7bd465f7b91e89191487fe90504396a51d6f0bcf94d0787633e2657293 "$BASE/tts-models/sherpa-onnx-pocket-tts-int8-2026-01-26.tar.bz2"
 fetch lame-3.100.tar.gz ddfe36cab873794038ae2c1210557ad34857a4b6bdc515785d1da9e175b1da1e https://deb.debian.org/debian/pool/main/l/lame/lame_3.100.orig.tar.gz https://downloads.sourceforge.net/project/lame/lame/3.100/lame-3.100.tar.gz
+# Pinned RVC networks. The synthesizer is the verified output of the separate research export.
+fetch contentvec.onnx 4b31ed3d95a568fab7952de923ff7f7d3d17128ea6fce69f665509d24c3156db https://huggingface.co/wok000/weights_gpl/resolve/d1b578cfcdf944dd3910786f7604754c79234b36/content-vec/contentvec-f.onnx
+fetch rmvpe.onnx 84f0586308e36157f75b77c8591bf636d6719c0c4ba95f8faf3df479e7566219 https://huggingface.co/wok000/weights_gpl/resolve/d1b578cfcdf944dd3910786f7604754c79234b36/rmvpe/rmvpe_20231006.onnx
+printf '%s  %s\n' 7a2aa80b300bb11aeeb89e61098a8e62ab43a8feec8da5032627152841f22d17 "$ROOT/.rvc-prepared/venom.onnx" | sha256sum -c
+mkdir -p app/src/main/assets/models/rvc
+cp "$CACHE/contentvec.onnx" "$CACHE/rmvpe.onnx" "$ROOT/.rvc-prepared/venom.onnx" app/src/main/assets/models/rvc/
+cp evidence/venom-provenance.json app/src/main/assets/notices/
+cp docs/licenses/RVC_EXPORTER_LICENSE.txt app/src/main/assets/notices/
 cp "$CACHE/sherpa-onnx.aar" app/libs/sherpa-onnx.aar
 # Build-host numerical tables, not a Python runtime on the phone.
 python3 -m pip install --disable-pip-version-check --only-binary=:all: numpy==2.3.5 scipy==1.17.0
@@ -104,6 +112,7 @@ mkdir -p "$CACHE/include/lame"; cp "$LAME_SRC/include/lame.h" "$CACHE/include/la
 cp "$LAME_SRC/COPYING" app/src/main/assets/notices/LAME-COPYING.txt
 cp "$CACHE/lame-3.100.tar.gz" app/src/main/assets/notices/LAME-3.100-source.tar.gz
 cp docs/THIRD_PARTY.md app/src/main/assets/notices/THIRD_PARTY.md
+cp docs/licenses/SONIC-LICENSE.txt app/src/main/assets/notices/SONIC-LICENSE.txt
 "$TC/llvm-readelf" -d "$OUT/libvoicemix_lame.so"
 # Avoid accidental network-dependent or model-free builds.
 gradle --no-daemon :app:assembleDebug

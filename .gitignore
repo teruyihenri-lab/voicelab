@@ -9,3 +9,5 @@ app/src/main/jniLibs/
 evidence/*.apk
 *.jks
 *.keystore
+
+.rvc-prepared/

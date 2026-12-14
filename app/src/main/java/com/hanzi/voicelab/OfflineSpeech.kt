@@ -16,7 +16,7 @@ object ModelStore {
         return ensureFolder(context, when(lang){Language.POCKET->"pocket"; Language.EN->"kokoro"; Language.SQ->"sq"},cancel,progress)
     }
     fun ensureFolder(context:Context,folder:String,cancel:AtomicBoolean,progress:(String)->Unit):File {
-        require(folder in setOf("pocket","kokoro","sq","coldmix"))
+        require(folder in setOf("pocket","kokoro","sq","coldmix","rvc"))
         val lines=context.assets.open("models/manifest.sha256").bufferedReader().use{it.readLines()}
         val required=lines.filter{it.isNotBlank()}.map{val fields=it.split('\t');require(fields.size==3);Triple(fields[0],fields[1].toLong(),fields[2])}.filter{it.third.startsWith("$folder/")}
         require(required.isNotEmpty()){ "Modeli offline mungon në APK." }

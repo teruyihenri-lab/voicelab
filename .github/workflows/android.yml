@@ -1,8 +1,13 @@
-name: VoiceLab Reference Android 15 ARM64
+name: VoiceLab Character RVC Android 15 ARM64
 on:
   workflow_dispatch:
+    inputs:
+      research_run:
+        description: Verified Venom model export run ID
+        required: true
+        default: "49351756315"
   push:
-    branches: [main]
+    branches: [character-fx-v1.3]
     paths:
       - '.github/workflows/android.yml'
       - 'app/**'
@@ -15,6 +20,7 @@ on:
       - 'gradle.properties'
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: voicelab-android
   cancel-in-progress: false
@@ -55,19 +61,26 @@ jobs:
           test -x "$SDK/ndk/28.1.13356709/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang"
           java -version
           gradle --version
+      - name: Retrieve verified neural synthesizer
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.research_run || '49351756315' }}
+          name: venom-rvc-synth-onnx
+          path: .rvc-prepared
       - name: Build full offline APK and audit
         shell: bash
         run: |
           set -euo pipefail
           bash scripts/build-android.sh
           mkdir -p delivery
-          cp app/build/outputs/apk/debug/app-debug.apk delivery/Hanzi-VoiceLab-Reference-v1.2-arm64.apk
-          cp evidence/apk-audit.json evidence/reference-host-audit.json delivery/
+          cp app/build/outputs/apk/debug/app-debug.apk delivery/Hanzi-VoiceLab-Character-v1.3-arm64.apk
+          cp evidence/apk-audit.json evidence/reference-host-audit.json evidence/character-host-audit.json delivery/
           (cd delivery && sha256sum *.apk > SHA256SUMS)
       - name: Upload signed offline APK
         uses: actions/upload-artifact@v4
         with:
-          name: Hanzi-VoiceLab-Reference-v1.2-ARM64
+          name: Hanzi-VoiceLab-Character-v1.3-ARM64
           path: delivery/
           compression-level: 0
           if-no-files-found: error

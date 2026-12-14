@@ -11,18 +11,25 @@ import kotlin.math.*
 
 data class RenderResult(val file:File,val seconds:Double,val segments:Int,val voices:Int,val styles:Int)
 object RenderJob {
-    fun generate(context:Context,plan:ScriptPlan,controls:MixControls,kbps:Int,outro:Int,referenceMix:Boolean,cancel:AtomicBoolean,progress:(Int,String)->Unit):RenderResult {
+    fun generate(context:Context,plan:ScriptPlan,controls:MixControls,kbps:Int,outro:Int,referenceMix:Boolean,voiceOnly:Boolean,characterStrength:Double,cancel:AtomicBoolean,progress:(Int,String)->Unit):RenderResult {
         val outputs=File(context.filesDir,"exports").apply{mkdirs()};val id=UUID.randomUUID().toString().take(12)
         val raw=File(outputs,".$id.pcm.partial");val mp3=File(outputs,".$id.mp3.partial");val final=File(outputs,"hanzi-$id.mp3")
         require(outputs.usableSpace>180L*1024*1024){"Nevojitet hapësirë e lirë për audion."}
         fun active(){check(!cancel.get()){ "U anulua." }}
-        val rate=if(referenceMix)REFERENCE_RATE else OUTPUT_RATE
+        val useReference=referenceMix&&!voiceOnly
+        val rate=if(useReference)REFERENCE_RATE else OUTPUT_RATE
+        var converter:RvcVoiceConverter?=null
+        fun effect(input:MonoAudio,profile:CharacterVoice):MonoAudio {
+            if(profile!=CharacterVoice.VENOM_RVC||characterStrength==0.0)return CharacterVoiceEngine.transform(input,profile,characterStrength)
+            if(converter==null){progress(0,"Po hap modelet offline RVC…");converter=RvcVoiceConverter(ModelStore.ensureFolder(context,"rvc",cancel){progress(0,it)},cancel)}
+            return requireNotNull(converter).convert(input,characterStrength)
+        }
         try{
             var frames=0L
-            val original=if(referenceMix)ReferenceMixer(ModelStore.ensureFolder(context,"coldmix",cancel){progress(0,it)})else null
+            val original=if(useReference)ReferenceMixer(ModelStore.ensureFolder(context,"coldmix",cancel){progress(0,it)})else null
             OfflineSpeech(context,plan.language,cancel){progress(0,it)}.use{speech->
                 PcmWriter(raw,rate).use{writer->
-                    val session=if(!referenceMix)CinematicSession(controls)else null
+                    val session=if(!useReference&&!voiceOnly)CinematicSession(controls)else null
                     val regions=original?.let{ mixer -> ReferenceRegions(mixer,controls){audio->
                         active();writer.write(audio);require(writer.frames<=rate*600L){"Maksimumi 10 minuta audio për projekt."}
                     }}
@@ -30,11 +37,13 @@ object RenderJob {
                         active();progress(5+i*80/plan.segments.size,"Segmenti ${i+1}/${plan.segments.size} · ${s.role}")
                         val p=Presets.get(s.presetId)
                         // Pocket research used native speed (1.0); the original mix did not retime speech.
-                        val speed=(if(referenceMix)controls.speed else p.speed*controls.speed).coerceIn(.7f,1.3f)
-                        val voice=speech.synthesize(s.text,s.sid,speed);active()
-                        val secondary=s.layerSid?.let{sid->active();if(sid==s.sid)voice else speech.synthesize(s.text,sid,speed)}
+                        val speed=(if(useReference||voiceOnly)controls.speed else p.speed*controls.speed).coerceIn(.7f,1.3f)
+                        val voice=effect(speech.synthesize(s.text,s.sid,speed),s.character);active()
+                        val secondary=s.layerSid?.let{sid->active();if(sid==s.sid)voice else effect(speech.synthesize(s.text,sid,speed),s.character)}
                         active()
-                        if(original!=null&&regions!=null){
+                        if(voiceOnly){
+                            writer.write(CharacterVoiceEngine.dryStereo(voice,secondary,controls.pitchSemitones));if(i<plan.segments.lastIndex)writer.gap(if(plan.segments[i+1].role==s.role)150 else 250)
+                        }else if(original!=null&&regions!=null){
                             var phrase=original.preparePhrase(voice,controls.pitchSemitones)
                             if(secondary!=null)phrase=original.layer(phrase,original.preparePhrase(secondary,if(s.layerSid==s.sid)-2.0 else controls.pitchSemitones))
                             val next=plan.segments.getOrNull(i+1)
@@ -46,14 +55,14 @@ object RenderJob {
                         }
                         require(writer.frames<=rate*600L){"Maksimumi 10 minuta audio për projekt."}
                     }
-                    active();if(regions!=null){regions.outro(if(controls.music>0.0)outro else 0)}else if(outro>0){writer.write(requireNotNull(session).outro(outro))}
+                    active();if(regions!=null){regions.outro(if(controls.music>0.0)outro else 0)}else if(outro>0&&!voiceOnly){writer.write(requireNotNull(session).outro(outro))}
                     frames=writer.frames
                 }
             }
             active();progress(88,"Po kodoj MP3 me LAME…");NativeMp3.encode(raw,mp3,kbps,rate);active();progress(94,"Po dekodoj MP3 për kontroll…")
             val expected=frames.toDouble()/rate;validateMp3(mp3,expected,cancel,rate)
             active();check(mp3.renameTo(final)){"Nuk u ruajt eksporti."};progress(100,"MP3 gati");return RenderResult(final,expected,plan.segments.size,plan.voices,plan.styles)
-        }finally{raw.delete();mp3.delete()}
+        }finally{converter?.close();raw.delete();mp3.delete()}
     }
     /** Real full MediaCodec decode, not just file existence. Detect bad tracks, stalls and truncated audio. */
     fun validateMp3(file:File,expected:Double,cancel:AtomicBoolean,rate:Int=OUTPUT_RATE){
